@@ -17,13 +17,7 @@ struct RouteCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                stopList
-                Button("End", systemImage: "xmark", action: onClose)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-            }
+            stopList
 
             ForEach(Array(routes.enumerated()), id: \.element.id) { index, route in
                 Button {
@@ -68,9 +62,17 @@ struct RouteCard: View {
     private var stopList: some View {
         let shown = draft ?? stops
         return VStack(alignment: .leading, spacing: 0) {
-            Label("My Location", systemImage: "location.circle.fill")
-                .foregroundStyle(.secondary)
-                .frame(height: Self.rowHeight)
+            // The close button sits on this row only, so the stop rows below use the card's full width.
+            HStack {
+                Label("My Location", systemImage: "location.circle.fill")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("End", systemImage: "xmark", action: onClose)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+            }
+            .frame(height: Self.rowHeight)
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, stop in
                 stopRow(stop, index: index, count: shown.count)
             }
@@ -96,15 +98,9 @@ struct RouteCard: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             if count > 1 {
-                Button("Remove \(stop.name)", systemImage: "minus.circle.fill") {
-                    stops.removeAll { $0.id == stop.id }
-                }
-                .labelStyle(.iconOnly)
-                .foregroundStyle(.red)
-                .buttonStyle(.plain)
                 Image(systemName: "line.3.horizontal")
                     .foregroundStyle(.secondary)
-                    .frame(width: 36, height: Self.rowHeight)
+                    .frame(width: 30, height: Self.rowHeight)
                     .contentShape(.rect)
                     .gesture(
                         DragGesture(minimumDistance: 0)
@@ -112,6 +108,12 @@ struct RouteCard: View {
                             .onEnded { _ in endDrag() }
                     )
                     .accessibilityHidden(true)
+                Button("Remove \(stop.name)", systemImage: "minus.circle.fill") {
+                    stops.removeAll { $0.id == stop.id }
+                }
+                .labelStyle(.iconOnly)
+                .foregroundStyle(.red)
+                .buttonStyle(.plain)
             }
         }
         .frame(height: Self.rowHeight)

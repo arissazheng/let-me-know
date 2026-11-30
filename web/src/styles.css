@@ -336,7 +336,7 @@ input, textarea { font: inherit; color: inherit; }
 .stop-add-icon { width: 22px; height: 22px; border-radius: 50%; background: var(--tint); color: #fff; display: grid; place-items: center; font-size: 18px; line-height: 1; flex: none; }
 .stop-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stop-remove { width: 22px; height: 22px; border-radius: 50%; background: var(--red); color: #fff; font-size: 18px; line-height: 1; display: grid; place-items: center; flex: none; }
-.stop-handle { width: 36px; height: 40px; display: grid; place-items: center; color: var(--secondary-label); touch-action: none; cursor: grab; flex: none; }
+.stop-handle { width: 30px; height: 40px; display: grid; place-items: center; color: var(--secondary-label); touch-action: none; cursor: grab; flex: none; }
 .stop-row.dragging .stop-handle { cursor: grabbing; }
 .route-card .row { display: flex; gap: 10px; align-items: stretch; }
 /* Above the navigation bar: Re-center on the left, live sharing on the right. */

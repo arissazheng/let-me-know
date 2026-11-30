@@ -40,12 +40,7 @@ export function RouteCard({
 }) {
   return (
     <div className="route-card glass">
-      <div className="route-head">
-        <StopList stops={stops} onChange={onStopsChange} onAddStop={onAddStop} />
-        <button className="circle glass glass-interactive" style={{ width: 44, height: 44 }} onClick={onClose} aria-label="End">
-          <Close className="icon" />
-        </button>
-      </div>
+      <StopList stops={stops} onChange={onStopsChange} onAddStop={onAddStop} onClose={onClose} />
       {routes.map((route, i) => (
         <button key={route.id} className={`route-row${route.id === selectedId ? ' selected' : ''}`} onClick={() => onSelect(route.id)}>
           <div className="line1">
@@ -91,7 +86,17 @@ const ROW = 40
  * Where the trip starts, then each stop: drag a handle to reorder, tap − to remove. The new order
  * is handed back once the drag ends, so the route is planned once per move.
  */
-function StopList({ stops, onChange, onAddStop }: { stops: Destination[]; onChange: (s: Destination[]) => void; onAddStop: () => void }) {
+function StopList({
+  stops,
+  onChange,
+  onAddStop,
+  onClose,
+}: {
+  stops: Destination[]
+  onChange: (s: Destination[]) => void
+  onAddStop: () => void
+  onClose: () => void
+}) {
   const [draft, setDraft] = useState<Destination[] | null>(null)
   const [dragging, setDragging] = useState<{ id: string; offset: number } | null>(null)
   const drag = useRef({ startY: 0, moved: 0 })
@@ -142,8 +147,12 @@ function StopList({ stops, onChange, onAddStop }: { stops: Destination[]; onChan
 
   return (
     <div className="stop-list">
+      {/* The close button sits on this row only, so the stop rows below use the card's full width. */}
       <div className="stop-row start">
-        <Locate className="icon-sm" /> My Location
+        <Locate className="icon-sm" /> <span className="stop-name">My Location</span>
+        <button className="circle glass glass-interactive" style={{ width: 40, height: 40 }} onClick={onClose} aria-label="End">
+          <Close className="icon" />
+        </button>
       </div>
       {shown.map((stop, i) => {
         const isDragging = dragging?.id === stop.id
@@ -157,9 +166,6 @@ function StopList({ stops, onChange, onAddStop }: { stops: Destination[]; onChan
             <span className="stop-name">{stop.name}</span>
             {shown.length > 1 && (
               <>
-                <button className="stop-remove" onClick={() => onChange(stops.filter((s) => s.id !== stop.id))} aria-label={`Remove ${stop.name}`}>
-                  −
-                </button>
                 <button
                   className="stop-handle"
                   aria-label={`Move ${stop.name}. Use the up and down arrow keys.`}
@@ -177,6 +183,9 @@ function StopList({ stops, onChange, onAddStop }: { stops: Destination[]; onChan
                   <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                     <path d="M4 8h16M4 12h16M4 16h16" />
                   </svg>
+                </button>
+                <button className="stop-remove" onClick={() => onChange(stops.filter((s) => s.id !== stop.id))} aria-label={`Remove ${stop.name}`}>
+                  −
                 </button>
               </>
             )}
