@@ -30,6 +30,8 @@ struct Campus: Decodable, Equatable {
     }
 
     enum Status: String, Decodable { case pending, generating, ready, failed }
+    /// Streetlight lookup (campus-streetlights); "none" means no data exists near campus.
+    enum LightsStatus: String, Decodable { case pending, generating, ready, none, failed }
 
     let domain: String
     let name: String?
@@ -40,9 +42,16 @@ struct Campus: Decodable, Equatable {
     let policePhone: String?
     let resources: [Section]
     let status: Status
+    let streetlightsStatus: LightsStatus?
+    /// Where the streetlight data came from, e.g. "City of Berkeley open data".
+    let streetlightsSource: String?
+    let streetlightsURL: String?
 
     enum CodingKeys: String, CodingKey {
         case domain, name, lat, lng, resources, status
+        case streetlightsStatus = "streetlights_status"
+        case streetlightsSource = "streetlights_source"
+        case streetlightsURL = "streetlights_url"
         case shortName = "short_name"
         case policeName = "police_name"
         case policePhone = "police_phone"

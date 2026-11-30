@@ -1,12 +1,15 @@
 import { Map, Marker, Polyline, useMap } from '@vis.gl/react-google-maps'
 import { useEffect, useState } from 'react'
 import { BERKELEY, colors, config } from '../lib/config'
+import { distance } from '../lib/geo'
 import { loadSharedTrip, type SharedTrip } from '../lib/routeShare'
+import { TRAVEL_MODES } from '../lib/routing'
 import { destinationIcon, StopMarker } from './MapLayers'
 
 /**
- * What a friend sees when they open a shared route link: the route, the stops, where the student
- * is now and when they'll arrive. No account needed; it refreshes every 5 seconds.
+ * What a friend sees when they open a shared route link: the student's progress. Where they are
+ * now, how long until they reach each stop, and the part of the route still ahead. No account
+ * needed; it refreshes every 5 seconds.
  */
 export function SharedTripPage({ id }: { id: string }) {
   const [trip, setTrip] = useState<SharedTrip | null | undefined>(undefined)
@@ -33,9 +36,12 @@ export function SharedTripPage({ id }: { id: string }) {
 
   const name = trip?.sharer_name ?? 'Your friend'
   const destination = trip?.stops.at(-1)
+  const verb = TRAVEL_MODES.find((m) => m.mode === trip?.mode)?.verb ?? 'on the way'
   const here = trip?.lat != null && trip.lng != null ? { lat: trip.lat, lng: trip.lng } : null
-  const path = trip?.path.map(([lat, lng]) => ({ lat, lng })) ?? []
-  const eta = trip?.eta ? new Date(trip.eta).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null
+  const fullPath = trip?.path.map(([lat, lng]) => ({ lat, lng })) ?? []
+  // Only the part still ahead: from the point on the route nearest where the student is now.
+  const nearest = here ? fullPath.reduce((best, p, i) => (distance(p, here) < distance(fullPath[best], here) ? i : best), 0) : 0
+  const path = here ? [here, ...fullPath.slice(nearest + 1)] : fullPath
   const secondsAgo = trip ? Math.max(0, Math.round((now - new Date(trip.updated_at).getTime()) / 1000)) : 0
   const updated = secondsAgo < 60 ? 'just now' : `${Math.round(secondsAgo / 60)} min ago`
 
@@ -50,7 +56,7 @@ export function SharedTripPage({ id }: { id: string }) {
         clickableIcons={false}
         gestureHandling="greedy"
       >
-        {path.length > 1 && <Polyline path={path} strokeColor={colors.safeGreen} strokeWeight={6} strokeOpacity={trip?.ended ? 0.4 : 1} />}
+        {path.length > 1 && !trip?.ended && <Polyline path={path} strokeColor={colors.safeGreen} strokeWeight={6} />}
         {trip?.stops.map((stop, i) =>
           trip.stops.length === 1 ? (
             <Marker key={i} position={stop} icon={destinationIcon} zIndex={4} />
@@ -65,7 +71,7 @@ export function SharedTripPage({ id }: { id: string }) {
             icon={{ path: google.maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#0a84ff', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 }}
           />
         )}
-        <FitOnce points={path.length ? path : here ? [here] : []} />
+        <FitOnce points={fullPath.length ? fullPath : here ? [here] : []} />
       </Map>
 
       <div className="overlay">
@@ -85,15 +91,18 @@ export function SharedTripPage({ id }: { id: string }) {
           ) : (
             <>
               <div className="shared-title">
-                {name} is walking to {destination?.name ?? 'their destination'}
+                {name} is {verb} to {destination?.name ?? 'their destination'}
               </div>
-              <div className="shared-sub">
-                {eta && <strong>Arrives around {eta}</strong>}
-                {eta && ' · '}Updated {updated}
-              </div>
-              {trip.stops.length > 1 && (
-                <div className="shared-sub">Stops: {trip.stops.map((s) => s.name).join(' → ')}</div>
-              )}
+              <div className="shared-sub">Location updated {updated}</div>
+              <ol className="shared-stops">
+                {trip.stops.map((stop, i) => (
+                  <li key={i} className={stop.arrived ? 'arrived' : ''}>
+                    <span className="stop-badge">{stop.arrived ? '✓' : i + 1}</span>
+                    <span className="stop-name">{stop.name}</span>
+                    <span className="shared-eta">{stopTime(stop.eta, stop.arrived, now)}</span>
+                  </li>
+                ))}
+              </ol>
             </>
           )}
         </div>
@@ -104,6 +113,16 @@ export function SharedTripPage({ id }: { id: string }) {
       </div>
     </div>
   )
+}
+
+/** "12 min · 6:45 PM", "Arriving", or "Arrived". */
+function stopTime(eta: string | null, arrived: boolean, now: number) {
+  if (arrived) return 'Arrived'
+  if (!eta) return ''
+  const at = new Date(eta)
+  const minutes = Math.round((at.getTime() - now) / 60000)
+  const clock = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return minutes <= 0 ? 'Arriving' : `${minutes} min · ${clock}`
 }
 
 /** Fits the camera to the route the first time it loads. */

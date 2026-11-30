@@ -7,6 +7,8 @@ import SwiftUI
 struct GoogleMapView: UIViewRepresentable {
     var reports: [Report]
     var populationCells: [PopulationStore.Cell]
+    /// Changes when the campus's streetlights load, to redraw the yellow glow.
+    var streetlightsVersion: Int
     var showReports: Bool
     var showLightGlow: Bool
     var showPopulationGlow: Bool
@@ -44,10 +46,6 @@ struct GoogleMapView: UIViewRepresentable {
         map.settings.compassButton = false
         map.delegate = context.coordinator
 
-        let lights = context.coordinator.lightLayer
-        lights.weightedData = StreetlightIndex.shared.lights.map {
-            GMUWeightedLatLng(coordinate: $0.coordinate, intensity: Float(max($0.wattage, 20)) / 50)
-        }
         return map
     }
 
@@ -56,7 +54,14 @@ struct GoogleMapView: UIViewRepresentable {
         coordinator.parent = self
         map.padding = UIEdgeInsets(top: Self.topPadding, left: 0, bottom: bottomPadding, right: 0)
 
-        coordinator.lightLayer.map = showLightGlow ? map : nil
+        if coordinator.drawnStreetlights != streetlightsVersion {
+            coordinator.drawnStreetlights = streetlightsVersion
+            coordinator.lightLayer.weightedData = StreetlightIndex.shared.lights.map {
+                GMUWeightedLatLng(coordinate: $0.coordinate, intensity: Float(max($0.wattage, 20)) / 50)
+            }
+            coordinator.lightLayer.clearTileCache()
+        }
+        coordinator.lightLayer.map = showLightGlow && StreetlightIndex.shared.hasData ? map : nil
 
         coordinator.updatePopulation(populationCells, visible: showPopulationGlow, on: map)
         coordinator.updateReports(showReports ? reports : [], on: map)
@@ -97,6 +102,7 @@ struct GoogleMapView: UIViewRepresentable {
         var lastFollowToken = -1
         var isFollowing = false
         var wasNavigating = false
+        var drawnStreetlights = -1
         let lightLayer = Coordinator.glowLayer(color: GoogleMapView.lightYellow, radius: 50)
         let populationLayer: GMUHeatmapTileLayer = {
             let layer = Coordinator.glowLayer(color: GoogleMapView.populationBlue, radius: 50)

@@ -37,8 +37,11 @@ export function neighborKeys(p: LatLng) {
   return keys
 }
 
-/** Decodes Valhalla's precision-6 encoded polyline. */
-export function decodePolyline6(encoded: string): LatLng[] {
+/** Valhalla's precision-6 encoded polyline. */
+export const decodePolyline6 = (encoded: string) => decodePolyline(encoded, 1e6)
+
+/** Decodes an encoded polyline (Valhalla uses precision 1e6, Google 1e5). */
+export function decodePolyline(encoded: string, precision: number): LatLng[] {
   const coords: LatLng[] = []
   let index = 0
   let lat = 0
@@ -57,7 +60,7 @@ export function decodePolyline6(encoded: string): LatLng[] {
   while (index < encoded.length) {
     lat += next()
     lng += next()
-    coords.push({ lat: lat / 1e6, lng: lng / 1e6 })
+    coords.push({ lat: lat / precision, lng: lng / precision })
   }
   return coords
 }

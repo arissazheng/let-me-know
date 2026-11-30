@@ -1,21 +1,26 @@
 import CoreLocation
 import Foundation
 
-/// A walking route scored for safety (F6).
+/// A route scored for safety (F6).
 struct SafeRoute: Identifiable, Equatable {
     let id = UUID()
+    let mode: TravelMode
     let path: [CLLocationCoordinate2D]
     let meters: Double
     let seconds: Double
-    /// Share of the route within ~35 m of a city streetlight.
+    /// Share of the route within ~35 m of a city streetlight (walking and biking only).
     let litFraction: Double
-    /// 0 (empty) … 1 (busy), from population pings.
+    /// 0 (empty) … 1 (busy), from population pings (walking and biking only).
     let crowdLevel: Double
     /// Live reports within 50 m of the route.
     let nearbyReports: Int
     let score: Double
     /// Turn-by-turn steps, in order.
     let maneuvers: [Maneuver]
+    /// One leg per stop, so the time to each stop is known.
+    let legs: [RouteLeg]
+    /// For bus and train: the first ride, e.g. "Bus 51B · leaves 6:45 PM from Telegraph & Durant".
+    let summary: String?
 
     static func == (lhs: SafeRoute, rhs: SafeRoute) -> Bool { lhs.id == rhs.id }
 
@@ -26,11 +31,49 @@ struct SafeRoute: Identifiable, Equatable {
             CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: target) <= meters
         }
     }
+
+    /// Seconds from `location` to each stop, or nil for stops already passed.
+    func secondsToStops(from location: CLLocationCoordinate2D) -> [Double?] {
+        guard path.count > 1 else { return legs.map { _ in nil } }
+        var cumulative = [0.0]
+        for i in 1..<path.count {
+            cumulative.append(cumulative[i - 1] + CLLocation(latitude: path[i - 1].latitude, longitude: path[i - 1].longitude)
+                .distance(from: CLLocation(latitude: path[i].latitude, longitude: path[i].longitude)))
+        }
+        let along = RouteService.distanceAlong(path, cumulative: cumulative, to: location)
+        // Time at a distance along the route, from each leg's own pace.
+        func time(at distance: Double) -> Double {
+            var elapsed = 0.0, start = 0.0
+            for leg in legs {
+                let end = cumulative[min(leg.endIndex, cumulative.count - 1)]
+                if distance <= end {
+                    return elapsed + (end > start ? (distance - start) / (end - start) : 0) * leg.seconds
+                }
+                elapsed += leg.seconds
+                start = end
+            }
+            return elapsed
+        }
+        let now = time(at: along)
+        var elapsed = 0.0
+        return legs.map { leg in
+            elapsed += leg.seconds
+            let end = cumulative[min(leg.endIndex, cumulative.count - 1)]
+            return along >= end - 20 ? nil : max(elapsed - now, 0)
+        }
+    }
 }
 
-/// One turn-by-turn step from Valhalla.
+/// The part of a route that ends at one stop.
+struct RouteLeg {
+    /// Index into the route path where this leg ends (at its stop).
+    let endIndex: Int
+    let seconds: Double
+}
+
+/// One turn-by-turn step.
 struct Maneuver {
-    /// Valhalla maneuver type (e.g. 10 = right, 15 = left, 4–6 = arrive).
+    /// Valhalla maneuver type (e.g. 10 = right, 15 = left, 4–6 = arrive); 100 = board a bus, 101 = board a train.
     let type: Int
     let instruction: String
     /// Index into the route path where this step begins.
@@ -42,6 +85,8 @@ struct Maneuver {
     var symbol: String {
         switch type {
         case 4, 5, 6: "mappin.circle.fill"
+        case 100: "bus.fill"
+        case 101: "tram.fill"
         case 9, 20, 23: "arrow.up.right"
         case 21, 24: "arrow.up.left"
         case 10, 11: "arrow.turn.up.right"
@@ -54,48 +99,72 @@ struct Maneuver {
 }
 
 enum RouteError: LocalizedError {
-    case noRoute(String)
+    case noRoute(TravelMode, String)
 
     var errorDescription: String? {
         switch self {
-        case .noRoute(let message): "No walking route found. \(message)"
+        case .noRoute(let mode, let message):
+            let kind = switch mode {
+            case .walk: "walking"
+            case .bike: "biking"
+            case .car: "driving"
+            case .bus: "bus"
+            case .train: "train"
+            }
+            return "No \(kind) route found. \(message)".trimmingCharacters(in: .whitespaces)
         }
     }
 }
 
-/// Valhalla pedestrian routing that avoids live incidents and prefers lit streets,
-/// then ranks the alternatives by lighting, crowds, and nearby reports.
+/// A route before it is scored: where it goes, how long it takes, and its steps.
+struct Trip {
+    let path: [CLLocationCoordinate2D]
+    let meters: Double
+    let seconds: Double
+    let maneuvers: [Maneuver]
+    let legs: [RouteLeg]
+    var summary: String? = nil
+}
+
+/// Routing that avoids live incidents and, on foot or by bike, prefers lit streets, then ranks
+/// the alternatives by lighting, crowds, and nearby reports.
 enum RouteService {
     /// Routes from `origin` through each of `stops` in order (the last one is the destination).
     static func routes(
         from origin: CLLocationCoordinate2D,
         via stops: [CLLocationCoordinate2D],
+        mode: TravelMode,
         reports: [Report],
         crowdLevel: (CLLocationCoordinate2D) -> Double,
         preferences: RoutePreferences
     ) async throws -> [SafeRoute] {
         let points = [origin] + stops
-        let endpoints = points.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
-        // Valhalla can't exclude an area that contains the start, a stop, or the end, so skip those reports.
-        let avoidable = preferences.avoidIncidents ? reports.filter { report in
-            let here = CLLocation(latitude: report.lat, longitude: report.lng)
-            return endpoints.allSatisfy { $0.distance(from: here) > 60 }
-        } : []
-
-        var raw: [ValhallaTrip]
-        do {
-            raw = try await request(points, avoiding: avoidable, preferLit: preferences.avoidPoorLighting)
-        } catch {
-            // If avoiding every incident leaves no path, fall back to scoring unrestricted routes.
-            guard !avoidable.isEmpty else { throw error }
-            raw = try await request(points, avoiding: [], preferLit: preferences.avoidPoorLighting)
+        let trips: [Trip]
+        if let costing = mode.valhallaCosting {
+            let endpoints = points.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
+            // Valhalla can't exclude an area that contains the start, a stop, or the end, so skip those reports.
+            let avoidable = preferences.avoidIncidents ? reports.filter { report in
+                let here = CLLocation(latitude: report.lat, longitude: report.lng)
+                return endpoints.allSatisfy { $0.distance(from: here) > 60 }
+            } : []
+            let preferLit = preferences.avoidPoorLighting && mode == .walk
+            do {
+                trips = try await request(points, costing: costing, mode: mode, avoiding: avoidable, preferLit: preferLit)
+            } catch {
+                // If avoiding every incident leaves no path, fall back to scoring unrestricted routes.
+                guard !avoidable.isEmpty else { throw error }
+                trips = try await request(points, costing: costing, mode: mode, avoiding: [], preferLit: preferLit)
+            }
+        } else {
+            trips = try await TransitService.routes(points, mode: mode)
         }
 
         let lights = StreetlightIndex.shared
-        return raw.map { trip in
+        return trips.map { trip in
             let samples = densify(trip.path)
-            let lit = samples.isEmpty ? 0 : Double(samples.filter { lights.isLit($0) }.count) / Double(samples.count)
-            let crowd = samples.isEmpty ? 0 : samples.map(crowdLevel).reduce(0, +) / Double(samples.count)
+            let streets = mode.scoresStreets && !samples.isEmpty
+            let lit = streets ? Double(samples.filter { lights.isLit($0) }.count) / Double(samples.count) : 0
+            let crowd = streets ? samples.map(crowdLevel).reduce(0, +) / Double(samples.count) : 0
             let nearby = reports.filter { report in
                 let here = CLLocation(latitude: report.lat, longitude: report.lng)
                 return samples.contains { CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: here) <= 50 }
@@ -103,42 +172,53 @@ enum RouteService {
 
             var score = trip.seconds / 60
             if preferences.avoidIncidents { score += Double(nearby) * 100 }
-            if preferences.avoidPoorLighting { score += (1 - lit) * 50 }
-            if preferences.preferBusierStreets { score += (1 - crowd) * 30 }
+            if streets, preferences.avoidPoorLighting, lights.hasData { score += (1 - lit) * 50 }
+            if streets, preferences.preferBusierStreets { score += (1 - crowd) * 30 }
 
             return SafeRoute(
-                path: trip.path, meters: trip.meters, seconds: trip.seconds,
+                mode: mode, path: trip.path, meters: trip.meters, seconds: trip.seconds,
                 litFraction: lit, crowdLevel: crowd, nearbyReports: nearby, score: score,
-                maneuvers: trip.maneuvers
+                maneuvers: trip.maneuvers, legs: trip.legs, summary: trip.summary
             )
         }
         .sorted { $0.score < $1.score }
     }
 
-    // MARK: - Valhalla
-
-    private struct ValhallaTrip {
-        let path: [CLLocationCoordinate2D]
-        let meters: Double
-        let seconds: Double
-        let maneuvers: [Maneuver]
+    /// Distance along `path` (with `cumulative` distances) to the point on it nearest `point`.
+    static func distanceAlong(_ path: [CLLocationCoordinate2D], cumulative: [Double], to point: CLLocationCoordinate2D) -> Double {
+        var best = (along: 0.0, off: Double.greatestFiniteMagnitude)
+        let mLat = 111_320.0, mLng = 111_320.0 * cos(point.latitude * .pi / 180)
+        for i in 0..<(path.count - 1) {
+            let ax = (path[i].longitude - point.longitude) * mLng, ay = (path[i].latitude - point.latitude) * mLat
+            let bx = (path[i + 1].longitude - point.longitude) * mLng, by = (path[i + 1].latitude - point.latitude) * mLat
+            let dx = bx - ax, dy = by - ay
+            let lengthSquared = dx * dx + dy * dy
+            let t = lengthSquared > 0 ? min(max(-(ax * dx + ay * dy) / lengthSquared, 0), 1) : 0
+            let off = ((ax + t * dx) * (ax + t * dx) + (ay + t * dy) * (ay + t * dy)).squareRoot()
+            if off < best.off { best = (cumulative[i] + t * (cumulative[i + 1] - cumulative[i]), off) }
+        }
+        return best.along
     }
+
+    // MARK: - Valhalla
 
     private static func request(
         _ points: [CLLocationCoordinate2D],
+        costing: String,
+        mode: TravelMode,
         avoiding reports: [Report],
         preferLit: Bool
-    ) async throws -> [ValhallaTrip] {
-        let body: [String: Any] = [
+    ) async throws -> [Trip] {
+        var body: [String: Any] = [
             // "break": the student stops at every stop, and each one is announced on arrival.
             "locations": points.map { ["lat": $0.latitude, "lon": $0.longitude, "type": "break"] },
-            "costing": "pedestrian",
-            "costing_options": ["pedestrian": ["use_lit": preferLit ? 1.0 : 0.0]],
+            "costing": costing,
             "exclude_polygons": reports.map { square(around: $0.coordinate, halfSide: 40) },
             // Valhalla only offers alternatives for routes without stops along the way.
             "alternates": points.count == 2 ? 2 : 0,
             "units": "kilometers",
         ]
+        if costing == "pedestrian" { body["costing_options"] = ["pedestrian": ["use_lit": preferLit ? 1.0 : 0.0]] }
         var urlRequest = URLRequest(url: AppConfig.valhallaURL.appendingPathComponent("route"))
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -147,13 +227,13 @@ enum RouteService {
         let (data, _) = try await URLSession.shared.data(for: urlRequest)
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
         guard let trip = json["trip"] as? [String: Any] else {
-            throw RouteError.noRoute(json["error"] as? String ?? "")
+            throw RouteError.noRoute(mode, json["error"] as? String ?? "")
         }
         let alternates = (json["alternates"] as? [[String: Any]] ?? []).compactMap { $0["trip"] as? [String: Any] }
         return ([trip] + alternates).compactMap(parse)
     }
 
-    private static func parse(_ trip: [String: Any]) -> ValhallaTrip? {
+    private static func parse(_ trip: [String: Any]) -> Trip? {
         guard let summary = trip["summary"] as? [String: Any],
               let km = summary["length"] as? Double,
               let seconds = summary["time"] as? Double,
@@ -163,6 +243,7 @@ enum RouteService {
         // where the leg starts in the joined path.
         var path: [CLLocationCoordinate2D] = []
         var maneuvers: [Maneuver] = []
+        var routeLegs: [RouteLeg] = []
         for leg in legs {
             let offset = path.count
             path += decodePolyline6(leg["shape"] as? String ?? "")
@@ -171,8 +252,10 @@ enum RouteService {
                       let begin = m["begin_shape_index"] as? Int else { return nil }
                 return Maneuver(type: type, instruction: text, beginIndex: min(offset + begin, max(path.count - 1, 0)))
             }
+            let legSeconds = (leg["summary"] as? [String: Any])?["time"] as? Double ?? 0
+            routeLegs.append(RouteLeg(endIndex: max(path.count - 1, 0), seconds: legSeconds))
         }
-        return ValhallaTrip(path: path, meters: km * 1000, seconds: seconds, maneuvers: maneuvers)
+        return Trip(path: path, meters: km * 1000, seconds: seconds, maneuvers: maneuvers, legs: routeLegs)
     }
 
     /// Closed lon/lat ring, as Valhalla's exclude_polygons expects.
@@ -189,7 +272,10 @@ enum RouteService {
     }
 
     /// Decodes Valhalla's precision-6 encoded polyline.
-    static func decodePolyline6(_ encoded: String) -> [CLLocationCoordinate2D] {
+    static func decodePolyline6(_ encoded: String) -> [CLLocationCoordinate2D] { decodePolyline(encoded, precision: 1e6) }
+
+    /// Decodes an encoded polyline (Valhalla uses precision 1e6, Google 1e5).
+    static func decodePolyline(_ encoded: String, precision: Double) -> [CLLocationCoordinate2D] {
         var coordinates: [CLLocationCoordinate2D] = []
         var index = encoded.unicodeScalars.startIndex
         let scalars = encoded.unicodeScalars
@@ -213,7 +299,7 @@ enum RouteService {
             guard let dLat = nextValue(), let dLng = nextValue() else { break }
             lat += dLat
             lng += dLng
-            coordinates.append(.init(latitude: Double(lat) / 1e6, longitude: Double(lng) / 1e6))
+            coordinates.append(.init(latitude: Double(lat) / precision, longitude: Double(lng) / precision))
         }
         return coordinates
     }

@@ -357,3 +357,14 @@ input, textarea { font: inherit; color: inherit; }
 .blocked-icon { font-size: 26px; }
 .blocked-title { font-size: 17px; font-weight: 700; }
 .blocked-hint { font-size: 13px; color: var(--secondary-label); }
+/* Travel mode picker on the route card. */
+.mode-picker { display: flex; gap: 4px; padding: 4px; border-radius: 999px; }
+.mode-picker button { flex: 1; height: 36px; border-radius: 999px; display: grid; place-items: center; color: var(--label); }
+.mode-picker button.on { background: var(--green); color: #fff; }
+.routing-note { text-align: center; color: var(--secondary-label); font-size: 14px; padding: 4px 0; }
+.transit-summary { font-size: 14px; margin: 2px 0 6px; }
+.shared-stops { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.shared-stops li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.shared-stops li.arrived { color: var(--secondary-label); }
+.shared-stops li.arrived .stop-badge { background: var(--secondary-label); }
+.shared-eta { font-weight: 600; white-space: nowrap; }

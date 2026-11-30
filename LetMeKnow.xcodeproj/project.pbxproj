@@ -14,12 +14,14 @@
 		261BA2C74DDA13C5431CFC35 /* RouteCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96ED4E03D89E398415A05B99 /* RouteCard.swift */; };
 		2F64609EE0EA1B61947EB975 /* RouteShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D22BE5E6F884CC69BA76CAB /* RouteShare.swift */; };
 		36C49114390AC83EC3824C9B /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E37C5C2647E2B7111C52DDE /* Report.swift */; };
+		386BF98DF4DCAA55F6ECDD59 /* TravelMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52826B52C39480F269003D52 /* TravelMode.swift */; };
 		3E8DB48F758C937796A49CCA /* SearchSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 186EBF3668786E88CE438AB0 /* SearchSheet.swift */; };
 		4406736BA739E2F96E739950 /* CampusStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A58C4D5B694072EFC4C1DED /* CampusStore.swift */; };
 		4463E1E607829FF8C8BD719D /* Streetlights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A803806738796B8DEEA94F4 /* Streetlights.swift */; };
 		5AD0F07ACF4F825BC30A7F1B /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F595ED27B5C63239BD312FAA /* MapScreen.swift */; };
 		5C3A575A924317764F30DB93 /* Navigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A8010BADA625C69F2F9C0FC /* Navigator.swift */; };
 		6234982098D6DC040B6997A9 /* GoogleMaps in Frameworks */ = {isa = PBXBuildFile; productRef = 9483286E268A0D0CF6F30E8B /* GoogleMaps */; };
+		68C722DFD3EF1A7E94FBA007 /* TransitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04165EA4AE4EDBEBDC62FC26 /* TransitService.swift */; };
 		6C2DE6BC042D557E5094562E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF84FADD400B90E5624FB80 /* SettingsView.swift */; };
 		739B7568F8B5133E6FF1C907 /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85B63426FE1DE2F8BB565874 /* LocationManager.swift */; };
 		7A4D51AE05FD35475281556F /* PopulationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27EA1302C1855AD0FE8BD11D /* PopulationStore.swift */; };
@@ -41,6 +43,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		04165EA4AE4EDBEBDC62FC26 /* TransitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitService.swift; sourceTree = "<group>"; };
 		074A6EC341E0AB1D6FAB9BD1 /* NavigationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationViews.swift; sourceTree = "<group>"; };
 		110EB36142DD41223219CBB7 /* SavedPlaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPlaces.swift; sourceTree = "<group>"; };
 		186EBF3668786E88CE438AB0 /* SearchSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchSheet.swift; sourceTree = "<group>"; };
@@ -54,6 +57,7 @@
 		45195546160F37760D480143 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		4973914096AB48ACF983AC62 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		4A58C4D5B694072EFC4C1DED /* CampusStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusStore.swift; sourceTree = "<group>"; };
+		52826B52C39480F269003D52 /* TravelMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelMode.swift; sourceTree = "<group>"; };
 		589742D3F4561A48C66FE383 /* LetMeKnow.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LetMeKnow.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5F14438C4C21F718C9DF0E4C /* AuthModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthModel.swift; sourceTree = "<group>"; };
 		7122CA63D7EC1DA7CC48DB21 /* ReportSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportSheets.swift; sourceTree = "<group>"; };
@@ -103,6 +107,7 @@
 				9630D420F46EFC6D56E57BE5 /* RouteService.swift */,
 				3D22BE5E6F884CC69BA76CAB /* RouteShare.swift */,
 				110EB36142DD41223219CBB7 /* SavedPlaces.swift */,
+				04165EA4AE4EDBEBDC62FC26 /* TransitService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -160,6 +165,7 @@
 				B3D4890038D0A8D048EA0C08 /* Campus.swift */,
 				8E37C5C2647E2B7111C52DDE /* Report.swift */,
 				7A803806738796B8DEEA94F4 /* Streetlights.swift */,
+				52826B52C39480F269003D52 /* TravelMode.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -292,6 +298,8 @@
 				6C2DE6BC042D557E5094562E /* SettingsView.swift in Sources */,
 				8E97A3E5DBC5142E0472013C /* SignInView.swift in Sources */,
 				4463E1E607829FF8C8BD719D /* Streetlights.swift in Sources */,
+				68C722DFD3EF1A7E94FBA007 /* TransitService.swift in Sources */,
+				386BF98DF4DCAA55F6ECDD59 /* TravelMode.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

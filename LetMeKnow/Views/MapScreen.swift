@@ -38,6 +38,7 @@ struct MapScreen: View {
     /// The trip's stops in order; the last one is the destination.
     @State private var stops: [SearchSheet.Destination] = []
     @State private var isAddingStop = false
+    @State private var travelMode: TravelMode = .walk
     /// The link being sent to a friend through the share sheet.
     @State private var sharingLink: SharedLink?
     @State private var routes: [SafeRoute] = []
@@ -64,6 +65,7 @@ struct MapScreen: View {
             GoogleMapView(
                 reports: reportsStore.reports,
                 populationCells: population.cells,
+                streetlightsVersion: campusStore.streetlightsVersion,
                 showReports: showReports,
                 showLightGlow: showLightGlow,
                 showPopulationGlow: showPopulationGlow,
@@ -158,11 +160,15 @@ struct MapScreen: View {
             }
         }
         .sheet(item: $sharingLink) { link in
-            ShareSheet(items: ["Follow my walk live on Let Me Know:", link.url])
+            // One message, so Copy and every app get the link along with the text.
+            ShareSheet(items: ["Follow my trip live on Let Me Know: \(link.url.absoluteString)"])
                 .presentationDetents([.medium, .large])
         }
         // A new destination, an added or removed stop, or a new order: plan the trip again.
         .onChange(of: stops.map(\.id)) {
+            if !stops.isEmpty { Task { await planRoute() } }
+        }
+        .onChange(of: travelMode) {
             if !stops.isEmpty { Task { await planRoute() } }
         }
         .sheet(isPresented: $isShowingSettings) { SettingsView().environment(campusStore) }
@@ -190,10 +196,7 @@ struct MapScreen: View {
         }
         .onChange(of: location.updateCount) {
             guard let here = location.coordinate else { return }
-            if routeShare.isSharing {
-                let secondsLeft = navigator.isActive ? navigator.remainingSeconds : selectedRoute?.seconds ?? 0
-                Task { await routeShare.update(location: here, secondsLeft: secondsLeft) }
-            }
+            if routeShare.isSharing { Task { await routeShare.update(location: here) } }
             guard navigator.isActive else { return }
             if navigator.update(location: here) {
                 Task {
@@ -343,28 +346,22 @@ struct MapScreen: View {
                 onEnd: endRoute
             )
         } else if destination != nil {
-            if isRouting {
-                ProgressView("Finding a safer route…")
-                    .padding(20)
-                    .glassEffect(.regular, in: .capsule)
-            } else if !routes.isEmpty {
-                // Reporting stays available mid-route; the student is most likely to see something while walking.
-                VStack(alignment: .trailing, spacing: 10) {
-                    actionFab
-                    RouteCard(
-                        stops: $stops,
-                        routes: routes,
-                        selectedID: $selectedRouteID,
-                        isSharing: routeShare.isSharing,
-                        onAddStop: { isAddingStop = true },
-                        onShare: shareRoute,
-                        onStart: startNavigation,
-                        onClose: endRoute
-                    )
-                }
-            } else {
-                Button("Close", systemImage: "xmark", action: endRoute)
-                    .buttonStyle(.glass)
+            // The card stays up while planning and when no route is found, so the stops or mode can be changed.
+            // Reporting stays available mid-route; the student is most likely to see something while walking.
+            VStack(alignment: .trailing, spacing: 10) {
+                actionFab
+                RouteCard(
+                    stops: $stops,
+                    mode: $travelMode,
+                    routes: routes,
+                    isRouting: isRouting,
+                    selectedID: $selectedRouteID,
+                    isSharing: routeShare.isSharing,
+                    onAddStop: { isAddingStop = true },
+                    onShare: shareRoute,
+                    onStart: startNavigation,
+                    onClose: endRoute
+                )
             }
         } else {
             GlassEffectContainer(spacing: 16) {
@@ -446,6 +443,7 @@ struct MapScreen: View {
             routes = try await RouteService.routes(
                 from: origin,
                 via: stops.map(\.coordinate),
+                mode: travelMode,
                 reports: reportsStore.reports,
                 crowdLevel: { population.crowdLevel(near: $0) },
                 preferences: preferences
@@ -454,7 +452,7 @@ struct MapScreen: View {
             // Mid-walk re-plans (new report or off route) continue guidance on the new route.
             if let best = routes.first {
                 navigator.replace(with: best)
-                await routeShare.update(route: best, stops: stops)
+                await routeShare.update(route: best, stops: stops, at: location.coordinate)
             }
         } catch {
             routes = []
@@ -491,10 +489,9 @@ struct MapScreen: View {
     /// Starts sharing the route with a friend, then opens the share sheet (Messages, etc.) with the link.
     private func shareRoute() {
         guard let route = selectedRoute else { return }
-        let secondsLeft = navigator.isActive ? navigator.remainingSeconds : route.seconds
         Task {
             do {
-                let url = try await routeShare.start(route: route, stops: stops, from: location.coordinate, secondsLeft: secondsLeft)
+                let url = try await routeShare.start(route: route, stops: stops, from: location.coordinate)
                 sharingLink = SharedLink(url: url)
             } catch {
                 routeError = "Couldn't share your route: \(error.localizedDescription)"

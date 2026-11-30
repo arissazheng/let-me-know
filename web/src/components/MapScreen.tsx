@@ -5,7 +5,7 @@ import { submitReport, useLocation, usePopulation, useReports, type Report } fro
 import type { LatLng } from '../lib/geo'
 import { useNavigator } from '../lib/navigation'
 import { usePref } from '../lib/prefs'
-import { passesNear, safeRoutes, type SafeRoute } from '../lib/routing'
+import { passesNear, safeRoutes, type SafeRoute, type TravelMode } from '../lib/routing'
 import { sendLink, useRouteShare } from '../lib/routeShare'
 import { supabase } from '../lib/supabase'
 import { Check, Filter, Gear, Locate, Pin, Search, ShareIcon } from './Icons'
@@ -55,6 +55,7 @@ export function MapScreen({ email }: { email?: string }) {
   const [stops, setStops] = useState<Destination[]>([])
   const destination = stops.at(-1) ?? null
   const [addingStop, setAddingStop] = useState(false)
+  const [mode, setMode] = useState<TravelMode>('walk')
   const share = useRouteShare()
   const [routes, setRoutes] = useState<SafeRoute[]>([])
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null)
@@ -74,7 +75,7 @@ export function MapScreen({ email }: { email?: string }) {
     preferBusierStreets: preferBusierStreets[0],
   }
 
-  async function planRoute(to: Destination[] = stops) {
+  async function planRoute(to: Destination[] = stops, by: TravelMode = mode) {
     if (to.length === 0) return
     if (!location) {
       setRouteError('Turn on location to plan a route.')
@@ -83,12 +84,12 @@ export function MapScreen({ email }: { email?: string }) {
     setRouting(true)
     setRouteError(null)
     try {
-      const planned = await safeRoutes(location, to.map((s) => s.location), reports, crowdLevel, prefs)
+      const planned = await safeRoutes(location, to.map((s) => s.location), by, reports, crowdLevel, prefs)
       setRoutes(planned)
       setSelectedRouteId(planned[0]?.id ?? null)
       // Mid-walk re-plans (new report or off route) continue guidance on the new route.
       if (nav && planned[0]) navigator.replace(planned[0])
-      if (planned[0]) share.updateRoute(planned[0], to)
+      if (planned[0]) share.updateRoute(planned[0], to, location)
     } catch (e) {
       setRoutes([])
       setRouteError((e as Error).message)
@@ -112,7 +113,7 @@ export function MapScreen({ email }: { email?: string }) {
   // Turn-by-turn progress on every location fix; re-plan if the student walks off the route.
   useEffect(() => {
     if (!location) return
-    if (share.isSharing) share.updateLocation(location, nav ? nav.remainingSeconds : (selectedRoute?.seconds ?? 0))
+    if (share.isSharing) share.updateLocation(location)
     if (!nav) return
     if (navigator.update(location)) planRoute().then(() => showBanner('Off route. Found a new safer route.'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,7 +155,7 @@ export function MapScreen({ email }: { email?: string }) {
   async function shareRoute() {
     if (!selectedRoute) return
     try {
-      const url = await share.start(selectedRoute, stops, location, nav ? nav.remainingSeconds : selectedRoute.seconds)
+      const url = await share.start(selectedRoute, stops, location)
       if ((await sendLink(url)) === 'copied') showBanner('Link copied. Paste it in a text to a friend.')
     } catch (e) {
       setRouteError(`Couldn't share your route: ${(e as Error).message}`)
@@ -291,28 +292,29 @@ export function MapScreen({ email }: { email?: string }) {
           />
           </>
         ) : destination ? (
-          routing ? (
-            <div className="place-panel glass">Finding a safer route…</div>
-          ) : routes.length ? (
-            // Reporting stays available mid-route; the student is most likely to see something while walking.
-            <>
-              <div style={{ alignSelf: 'flex-end' }}>{fab}</div>
-              <RouteCard
-                stops={stops}
-                onStopsChange={changeStops}
-                routes={routes}
-                selectedId={selectedRouteId}
-                sharing={share.isSharing}
-                onSelect={setSelectedRouteId}
-                onAddStop={() => setAddingStop(true)}
-                onShare={shareRoute}
-                onStart={startNavigation}
-                onClose={endRoute}
-              />
-            </>
-          ) : (
-            <button className="btn-glass glass" style={{ alignSelf: 'center' }} onClick={endRoute}>Close</button>
-          )
+          // The card stays up while planning and when no route is found, so the stops or mode can be changed.
+          // Reporting stays available mid-route; the student is most likely to see something while walking.
+          <>
+            <div style={{ alignSelf: 'flex-end' }}>{fab}</div>
+            <RouteCard
+              stops={stops}
+              onStopsChange={changeStops}
+              mode={mode}
+              onModeChange={(next) => {
+                setMode(next)
+                planRoute(stops, next)
+              }}
+              routes={routes}
+              routing={routing}
+              selectedId={selectedRouteId}
+              sharing={share.isSharing}
+              onSelect={setSelectedRouteId}
+              onAddStop={() => setAddingStop(true)}
+              onShare={shareRoute}
+              onStart={startNavigation}
+              onClose={endRoute}
+            />
+          </>
         ) : (
           <>
             {(showLights || showPopulation) && (

@@ -6,7 +6,7 @@ import { colors } from '../lib/config'
 import type { PopulationCell, Report } from '../lib/data'
 import type { LatLng } from '../lib/geo'
 import type { SafeRoute } from '../lib/routing'
-import { streetlights, type Streetlight } from '../lib/streetlights'
+import { useStreetlights, type Streetlight } from '../lib/streetlights'
 
 /** Opacity rises with density: sparse areas stay see-through, only dense clusters are fully saturated. */
 function glowRange([r, g, b]: readonly [number, number, number], alphas = [20, 60, 105, 150, 200, 245]) {
@@ -67,12 +67,13 @@ export function GlowLayers({
     }
   }, [map])
 
+  const streetlights = useStreetlights()
   const layers = useMemo(
     () => [
       new HeatmapLayer<Streetlight>({
         id: 'streetlights',
         data: streetlights,
-        visible: showLights,
+        visible: showLights && streetlights.length > 0,
         opacity: dimmed ? 0.35 : 1,
         getPosition: (d) => d.position,
         getWeight: (d) => Math.max(d.wattage, 20) / 50,
@@ -93,7 +94,7 @@ export function GlowLayers({
         colorRange: glowRange(colors.populationBlue),
       }),
     ],
-    [cells, showLights, showPopulation, dimmed],
+    [cells, streetlights, showLights, showPopulation, dimmed],
   )
 
   useEffect(() => {

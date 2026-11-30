@@ -3,7 +3,9 @@ import SwiftUI
 /// F6: the stops on the trip, the suggested routes and what makes each one safer.
 struct RouteCard: View {
     @Binding var stops: [SearchSheet.Destination]
+    @Binding var mode: TravelMode
     var routes: [SafeRoute]
+    var isRouting: Bool
     @Binding var selectedID: SafeRoute.ID?
     var isSharing: Bool
     var onAddStop: () -> Void
@@ -18,6 +20,13 @@ struct RouteCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             stopList
+            modePicker
+
+            if isRouting {
+                ProgressView("Finding a safer route…")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
 
             ForEach(Array(routes.enumerated()), id: \.element.id) { index, route in
                 Button {
@@ -43,11 +52,35 @@ struct RouteCard: View {
                 }
                 .buttonStyle(.glassProminent)
                 .tint(.green)
-                .disabled(selectedID == nil)
+                .disabled(selectedID == nil || isRouting)
             }
         }
         .padding(16)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
+    }
+
+    /// Walk, bike or scooter, car, bus, or train.
+    private var modePicker: some View {
+        HStack(spacing: 6) {
+            ForEach(TravelMode.allCases) { option in
+                let isOn = option == mode
+                Button {
+                    mode = option
+                } label: {
+                    Image(systemName: option.symbol)
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .foregroundStyle(isOn ? .white : .primary)
+                        .background(isOn ? Color.green : .clear, in: .capsule)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.title)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .glassEffect(.regular, in: .capsule)
     }
 
     /// The stops in the order being dragged, shown until the drag ends; then `stops` is updated once.
@@ -180,14 +213,24 @@ struct RouteCard: View {
                         .foregroundStyle(.green)
                 }
             }
+            if let summary = route.summary {
+                Label(summary, systemImage: route.mode.symbol)
+                    .font(.subheadline)
+                    .lineLimit(2)
+            }
             HStack(spacing: 6) {
                 chip(
                     route.nearbyReports == 0 ? "No reports nearby" : "\(route.nearbyReports) report\(route.nearbyReports == 1 ? "" : "s") nearby",
                     systemImage: "exclamationmark.triangle.fill",
                     tint: route.nearbyReports == 0 ? .green : .red
                 )
-                chip("\(Int((route.litFraction * 100).rounded()))% lit", systemImage: "lightbulb.fill", tint: .yellow)
-                chip(crowdLabel(route.crowdLevel), systemImage: "person.3.fill", tint: .blue)
+                // Lighting and crowds only matter on foot or on a bike, and "% lit" only where there's streetlight data.
+                if route.mode.scoresStreets {
+                    if StreetlightIndex.shared.hasData {
+                        chip("\(Int((route.litFraction * 100).rounded()))% lit", systemImage: "lightbulb.fill", tint: .yellow)
+                    }
+                    chip(crowdLabel(route.crowdLevel), systemImage: "person.3.fill", tint: .blue)
+                }
             }
         }
         .padding(12)

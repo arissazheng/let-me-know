@@ -159,6 +159,8 @@ struct SafetyResourcesView: View {
 }
 
 struct AboutView: View {
+    @Environment(CampusStore.self) private var campusStore
+
     var body: some View {
         List {
             Section {
@@ -173,9 +175,18 @@ struct AboutView: View {
                     .padding(.vertical, 4)
             }
             Section("Data") {
-                LabeledContent("Streetlights", value: "City of Berkeley")
+                if let source = campusStore.campus?.streetlightsSource {
+                    if let url = campusStore.campus?.streetlightsURL.flatMap(URL.init(string:)) {
+                        Link(destination: url) { LabeledContent("Streetlights", value: source) }
+                    } else {
+                        LabeledContent("Streetlights", value: source)
+                    }
+                } else {
+                    LabeledContent("Streetlights", value: campusStore.campus?.streetlightsStatus == .none ? "None found near campus" : "Looking up…")
+                }
                 LabeledContent("Population", value: "Student pings + simulated")
-                LabeledContent("Routes", value: "Valhalla / OpenStreetMap")
+                LabeledContent("Walking, biking, driving", value: "Valhalla / OpenStreetMap")
+                LabeledContent("Bus and train", value: "Google Routes")
             }
         }
         .navigationTitle("About Us")

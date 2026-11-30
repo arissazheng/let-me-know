@@ -7,21 +7,31 @@ struct Streetlight {
     let wattage: Int
 }
 
+/// The student's campus streetlights, for the yellow glow and for scoring how lit a route is.
+/// Starts with the bundled City of Berkeley data; other campuses load theirs with `replace(with:)`.
 final class StreetlightIndex {
     static let shared = StreetlightIndex()
 
-    let lights: [Streetlight]
+    private(set) var lights: [Streetlight] = []
     private var grid: [GridKey: [CLLocationCoordinate2D]] = [:]
+
+    /// Whether there is any streetlight data for the area, so "% lit" means something.
+    var hasData: Bool { !lights.isEmpty }
 
     private init() {
         guard let url = Bundle.main.url(forResource: "streetlights", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let rows = try? JSONDecoder().decode([[Double]].self, from: data)
-        else {
-            lights = []
-            return
+        else { return }
+        replace(with: rows)
+    }
+
+    /// Uses these lights ([[lat, lng, wattage], …]) from now on.
+    func replace(with rows: [[Double]]) {
+        lights = rows.filter { $0.count >= 2 }.map {
+            Streetlight(coordinate: .init(latitude: $0[0], longitude: $0[1]), wattage: $0.count > 2 ? Int($0[2]) : 0)
         }
-        lights = rows.map { Streetlight(coordinate: .init(latitude: $0[0], longitude: $0[1]), wattage: Int($0[2])) }
+        grid = [:]
         for light in lights {
             grid[GridKey(light.coordinate), default: []].append(light.coordinate)
         }

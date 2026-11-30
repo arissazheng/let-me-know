@@ -213,6 +213,9 @@ function SafetyResources() {
 }
 
 function About() {
+  const campus = useCampus()
+  const lightsSource =
+    campus?.streetlights_source ?? (campus?.streetlights_status === 'none' ? 'None found near campus' : 'Looking up…')
   return (
     <>
       <div className="group about">
@@ -230,9 +233,17 @@ function About() {
       </div>
       <div className="group-title">Data</div>
       <div className="group">
-        <div className="cell"><span className="label">Streetlights</span><span className="value">City of Berkeley</span></div>
+        <div className="cell">
+          <span className="label">Streetlights</span>
+          {campus?.streetlights_url ? (
+            <a className="value" href={campus.streetlights_url} target="_blank" rel="noreferrer">{lightsSource}</a>
+          ) : (
+            <span className="value">{lightsSource}</span>
+          )}
+        </div>
         <div className="cell"><span className="label">Population</span><span className="value">Student pings + simulated</span></div>
-        <div className="cell"><span className="label">Routes</span><span className="value">Valhalla / OpenStreetMap</span></div>
+        <div className="cell"><span className="label">Walking, biking, driving</span><span className="value">Valhalla / OpenStreetMap</span></div>
+        <div className="cell"><span className="label">Bus and train</span><span className="value">Google Routes</span></div>
       </div>
     </>
   )
