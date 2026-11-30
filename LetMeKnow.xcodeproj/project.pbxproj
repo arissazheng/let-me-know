@@ -30,6 +30,7 @@
 		8E97A3E5DBC5142E0472013C /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45195546160F37760D480143 /* SignInView.swift */; };
 		914F27B1D846D2228A9D89EC /* streetlights.json in Resources */ = {isa = PBXBuildFile; fileRef = F484217B9A5C5AB4A57A692F /* streetlights.json */; };
 		92E898A3A33E37016F87F3ED /* GooglePlacesSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 16F0B11412FD3368120B79D9 /* GooglePlacesSwift */; };
+		9AF03A7BDA6D5BCCA4E625D7 /* Discussion.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C3EB1EABBAB014EBEB0841 /* Discussion.swift */; };
 		9D500F4BEEFFA681668612C3 /* LetMeKnowApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF214D4616DF91F54FA762C4 /* LetMeKnowApp.swift */; };
 		9D63C2E0DEC29D0AC91C1B13 /* ReportsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C71B22F11486F2E9C2405DD3 /* ReportsStore.swift */; };
 		A2682BD7CA1F419281D94955 /* GoogleMapsUtils in Frameworks */ = {isa = PBXBuildFile; productRef = 8C0FCE385465EB6B6CD4D54C /* GoogleMapsUtils */; };
@@ -75,6 +76,7 @@
 		AF214D4616DF91F54FA762C4 /* LetMeKnowApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetMeKnowApp.swift; sourceTree = "<group>"; };
 		B3D4890038D0A8D048EA0C08 /* Campus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Campus.swift; sourceTree = "<group>"; };
 		C71B22F11486F2E9C2405DD3 /* ReportsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportsStore.swift; sourceTree = "<group>"; };
+		E9C3EB1EABBAB014EBEB0841 /* Discussion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Discussion.swift; sourceTree = "<group>"; };
 		F484217B9A5C5AB4A57A692F /* streetlights.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = streetlights.json; sourceTree = "<group>"; };
 		F595ED27B5C63239BD312FAA /* MapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -100,6 +102,7 @@
 				2FCC57F52B293B495143B0A2 /* AccountSync.swift */,
 				5F14438C4C21F718C9DF0E4C /* AuthModel.swift */,
 				4A58C4D5B694072EFC4C1DED /* CampusStore.swift */,
+				E9C3EB1EABBAB014EBEB0841 /* Discussion.swift */,
 				85B63426FE1DE2F8BB565874 /* LocationManager.swift */,
 				1A8010BADA625C69F2F9C0FC /* Navigator.swift */,
 				3BB87695DF6E188D240521C4 /* Notifier.swift */,
@@ -280,6 +283,7 @@
 				146C08524054FB2CE4A59C27 /* AuthModel.swift in Sources */,
 				CB7181CF21253BEB1AFE436F /* Campus.swift in Sources */,
 				4406736BA739E2F96E739950 /* CampusStore.swift in Sources */,
+				9AF03A7BDA6D5BCCA4E625D7 /* Discussion.swift in Sources */,
 				D43F03BEB1A3FFDE1C151826 /* GoogleMapView.swift in Sources */,
 				9D500F4BEEFFA681668612C3 /* LetMeKnowApp.swift in Sources */,
 				739B7568F8B5133E6FF1C907 /* LocationManager.swift in Sources */,

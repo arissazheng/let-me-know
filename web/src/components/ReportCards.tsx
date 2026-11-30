@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { checkReport, reportMedia, type MediaItem, type Report } from '../lib/data'
+import { useDiscussion } from '../lib/discussion'
 import { Clock, Close, ReportBubble } from './Icons'
 
 type FabAction = 'report' | 'police' | '911'
@@ -293,7 +294,74 @@ function ReportDetails({ report }: { report: Report }) {
           )}
         </div>
       )}
+      {/* Each report has its own upvotes and comments, also when paging through a group. */}
+      <ReportDiscussion reportId={report.id} />
     </>
+  )
+}
+
+/** A report's upvote button and its comment section, where each comment can be upvoted too. */
+function ReportDiscussion({ reportId }: { reportId: string }) {
+  const d = useDiscussion(reportId)
+  const [draft, setDraft] = useState('')
+  const [posting, setPosting] = useState(false)
+  const [blocked, setBlocked] = useState<string | null>(null)
+  const [postError, setPostError] = useState<string | null>(null)
+  const upvote = (count: number, on: boolean, label: string, onClick: () => void) => (
+    <button className={`upvote glass glass-interactive${on ? ' on' : ''}`} aria-pressed={on} aria-label={`${label}, ${count} upvote${count === 1 ? '' : 's'}`} onClick={onClick}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+      {count}
+    </button>
+  )
+  return (
+    <div className="discussion" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+      <div className="discussion-head">
+        {upvote(d.votes, d.voted, 'Upvote report', d.toggleVote)}
+        <span>{d.comments.length} comment{d.comments.length === 1 ? '' : 's'}</span>
+      </div>
+      {!d.loading && d.comments.length === 0 && <div className="discussion-empty">No comments yet. Add what you saw or know.</div>}
+      {d.comments.map((c) => (
+        <div key={c.id} className="comment">
+          <div className="comment-text">
+            <small>
+              <strong className={c.mine ? 'mine' : ''}>{c.mine ? 'You' : 'Student'}</strong> · {timeAgo(c.created_at)}
+              {c.mine && (
+                <button className="link-button" onClick={() => d.remove(c)}>
+                  Delete
+                </button>
+              )}
+            </small>
+            <div>{c.body}</div>
+          </div>
+          {upvote(c.votes, c.voted, 'Upvote comment', () => d.toggleCommentVote(c))}
+        </div>
+      ))}
+      {blocked && <div className="group-footer destructive">✋ {blocked}</div>}
+      {(postError ?? d.error) && <div className="group-footer destructive">{postError ?? d.error}</div>}
+      <form
+        className="comment-form"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          setPosting(true)
+          setBlocked(null)
+          setPostError(null)
+          try {
+            const reason = await d.post(draft)
+            if (reason) setBlocked(reason)
+            else setDraft('')
+          } catch (err) {
+            setPostError(`Couldn't post your comment: ${(err as Error).message}`)
+          } finally {
+            setPosting(false)
+          }
+        }}
+      >
+        <textarea className="text-input glass-field" rows={1} maxLength={500} placeholder="Add a comment" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Add a comment" />
+        <button className="btn-prominent" disabled={!draft.trim() || posting}>
+          {posting ? 'Checking…' : 'Post'}
+        </button>
+      </form>
+    </div>
   )
 }
 
@@ -301,7 +369,8 @@ function timeAgo(iso: string) {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
   const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
   if (minutes < 60) return rtf.format(-minutes, 'minute')
-  return rtf.format(-Math.round(minutes / 60), 'hour')
+  if (minutes < 48 * 60) return rtf.format(-Math.round(minutes / 60), 'hour')
+  return rtf.format(-Math.round(minutes / 1440), 'day')
 }
 
 /** Local preview URLs for picked files, revoked when they change. */

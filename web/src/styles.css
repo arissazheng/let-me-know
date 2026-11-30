@@ -386,3 +386,17 @@ input, textarea { font: inherit; color: inherit; }
 .rating-stars { display: flex; gap: 4px; }
 .rating-stars button { flex: 1; height: 36px; font-size: 24px; color: var(--secondary-label); }
 .rating-stars button.on { color: #ffcc00; }
+/* A report's upvotes and comments. */
+.discussion { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.discussion-head { display: flex; justify-content: space-between; align-items: center; color: var(--secondary-label); font-size: 14px; }
+.discussion-empty { color: var(--secondary-label); font-size: 13px; }
+.upvote { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--secondary-label); flex: none; }
+.upvote.on { color: var(--tint); }
+.comment { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; background: var(--grouped); }
+.comment-text { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.comment-text small { color: var(--secondary-label); font-size: 12px; display: flex; gap: 4px; align-items: baseline; }
+.comment-text small .mine { color: var(--tint); }
+.comment-text .link-button { margin-left: auto; font-size: 12px; }
+.comment-form { display: flex; gap: 8px; align-items: flex-end; }
+.comment-form textarea { flex: 1; resize: vertical; min-height: 40px; }
+.comment-form .btn-prominent { width: auto; padding: 0 18px; height: 40px; }

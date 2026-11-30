@@ -399,6 +399,10 @@ struct ReportDetailView: View {
                     }
                 }
             }
+
+            // Each report has its own upvotes and comments, also when paging through a group.
+            ReportDiscussionView(reportID: report.id)
+                .id(report.id)
         }
     }
 
@@ -503,5 +507,123 @@ private struct BlockedReportAlert: View {
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
         }
+    }
+}
+
+/// A report's upvote button and its comment section, where each comment can be upvoted too.
+struct ReportDiscussionView: View {
+    @State private var discussion: Discussion
+    @State private var draft = ""
+    @State private var isPosting = false
+    @State private var blockedReason: String?
+    @FocusState private var isWriting: Bool
+
+    init(reportID: UUID) {
+        _discussion = State(initialValue: Discussion(reportID: reportID))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                upvote(count: discussion.votes, isOn: discussion.voted, label: "Upvote report") {
+                    Task { await discussion.toggleVote() }
+                }
+                Spacer()
+                Label("\(discussion.comments.count) comment\(discussion.comments.count == 1 ? "" : "s")", systemImage: "bubble.left.and.bubble.right")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            if discussion.isLoading {
+                ProgressView().frame(maxWidth: .infinity)
+            } else if discussion.comments.isEmpty {
+                Text("No comments yet. Add what you saw or know.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(discussion.comments) { comment in
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(comment.mine ? "You" : "Student")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(comment.mine ? Color.accentColor : .secondary)
+                        + Text(" · \(comment.date.formatted(.relative(presentation: .named)))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(comment.body)
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    upvote(count: comment.votes, isOn: comment.voted, label: "Upvote comment") {
+                        Task { await discussion.toggleVote(on: comment) }
+                    }
+                }
+                .padding(12)
+                .background(.background.opacity(0.6), in: .rect(cornerRadius: 14))
+                .contextMenu {
+                    if comment.mine {
+                        Button("Delete Comment", systemImage: "trash", role: .destructive) {
+                            Task { await discussion.delete(comment) }
+                        }
+                    }
+                }
+            }
+
+            if let reason = blockedReason {
+                Label(reason, systemImage: "hand.raised.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+            if let error = discussion.errorMessage {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField("Add a comment", text: $draft, axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused($isWriting)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(.background.opacity(0.7), in: .rect(cornerRadius: 20))
+                Button(isPosting ? "Checking…" : "Post", systemImage: "arrow.up.circle.fill") {
+                    Task { await post() }
+                }
+                .labelStyle(.iconOnly)
+                .font(.title)
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isPosting)
+            }
+        }
+        .padding(.top, 4)
+        .task { await discussion.load() }
+    }
+
+    private func post() async {
+        isPosting = true
+        defer { isPosting = false }
+        blockedReason = nil
+        do {
+            if let reason = try await discussion.post(draft) {
+                blockedReason = reason
+            } else {
+                draft = ""
+                isWriting = false
+            }
+        } catch {
+            discussion.errorMessage = "Couldn't post your comment: \(error.localizedDescription)"
+        }
+    }
+
+    private func upvote(count: Int, isOn: Bool, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label("\(count)", systemImage: isOn ? "arrow.up.circle.fill" : "arrow.up.circle")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isOn ? Color.accentColor : .secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityValue("\(count) upvote\(count == 1 ? "" : "s")")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
