@@ -2,12 +2,25 @@ import type { Session } from '@supabase/supabase-js'
 import { APIProvider } from '@vis.gl/react-google-maps'
 import { useEffect, useState } from 'react'
 import { MapScreen } from './components/MapScreen'
+import { SharedTripPage } from './components/SharedTrip'
 import { SignIn } from './components/SignIn'
 import { config } from './lib/config'
 import { CampusContext, useCampusLoader } from './lib/campus'
 import { isCampusEmail, supabase } from './lib/supabase'
 
 export function App() {
+  // A friend opening a shared route link sees that route, with no account.
+  const shareId = new URLSearchParams(window.location.search).get('share')
+  if (shareId)
+    return (
+      <APIProvider apiKey={config.googleMapsApiKey}>
+        <SharedTripPage id={shareId} />
+      </APIProvider>
+    )
+  return <StudentApp />
+}
+
+function StudentApp() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [linkError, setLinkError] = useState<string | null>(null)
 

@@ -114,23 +114,24 @@ export function ReportPins({ reports, onSelect }: { reports: Report[]; onSelect:
   )
 }
 
-const destinationIcon =
+export const destinationIcon =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 36 48"><path d="M18 0C8 0 0 7.8 0 17.5 0 30.6 18 48 18 48s18-17.4 18-30.5C36 7.8 28 0 18 0Z" fill="#34c759"/><circle cx="18" cy="17" r="6.5" fill="#fff"/></svg>',
   )
 
-/** F6: the selected route in green over gray alternates, plus the destination pin. */
+/** F6: the selected route in green over gray alternates, and a pin at the destination (numbered circles when there are several stops). */
 export function RouteLines({
   routes,
   selectedId,
-  destination,
+  stops,
   fit = true,
   onSelect,
 }: {
   routes: SafeRoute[]
   selectedId: string | null
-  destination: LatLng | null
+  /** The trip's stops in order; the last one is the destination. */
+  stops: LatLng[]
   /** Fit the camera to newly planned routes (off while navigating, when the camera follows the student). */
   fit?: boolean
   onSelect: (id: string) => void
@@ -163,8 +164,26 @@ export function RouteLines({
           />
         )
       })}
-      {destination && <Marker position={destination} icon={destinationIcon} zIndex={4} />}
+      {stops.map((stop, i) =>
+        stops.length === 1 ? (
+          <Marker key={i} position={stop} icon={destinationIcon} zIndex={4} />
+        ) : (
+          <StopMarker key={i} position={stop} number={i + 1} />
+        ),
+      )}
     </>
+  )
+}
+
+/** A numbered green circle at a stop, matching its number in the stop list. */
+export function StopMarker({ position, number }: { position: LatLng; number: number }) {
+  return (
+    <Marker
+      position={position}
+      zIndex={4}
+      label={{ text: String(number), color: '#fff', fontSize: '12px', fontWeight: '700' }}
+      icon={{ path: google.maps.SymbolPath.CIRCLE, scale: 11, fillColor: colors.safeGreen, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2.5 }}
+    />
   )
 }
 

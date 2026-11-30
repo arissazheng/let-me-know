@@ -55,28 +55,28 @@ export function passesNear(route: SafeRoute, point: LatLng, meters: number) {
 }
 
 /**
- * Valhalla pedestrian routing that avoids live incidents and prefers lit streets,
- * then ranks the alternatives by lighting, crowds, and nearby reports.
+ * Valhalla pedestrian routing from `origin` through each of `stops` in order (the last is the
+ * destination) that avoids live incidents and prefers lit streets, then ranks the alternatives
+ * by lighting, crowds, and nearby reports.
  */
 export async function safeRoutes(
   origin: LatLng,
-  destination: LatLng,
+  stops: LatLng[],
   reports: Report[],
   crowdLevel: (p: LatLng) => number,
   prefs: RoutePreferences,
 ): Promise<SafeRoute[]> {
-  // Valhalla can't exclude an area that contains the start or end, so skip those reports.
-  const avoidable = prefs.avoidIncidents
-    ? reports.filter((r) => distance(r, origin) > 60 && distance(r, destination) > 60)
-    : []
+  const points = [origin, ...stops]
+  // Valhalla can't exclude an area that contains the start, a stop, or the end, so skip those reports.
+  const avoidable = prefs.avoidIncidents ? reports.filter((r) => points.every((p) => distance(r, p) > 60)) : []
 
   let trips: Trip[]
   try {
-    trips = await request(origin, destination, avoidable, prefs.avoidPoorLighting)
+    trips = await request(points, avoidable, prefs.avoidPoorLighting)
   } catch (error) {
     // If avoiding every incident leaves no path, fall back to scoring unrestricted routes.
     if (avoidable.length === 0) throw error
-    trips = await request(origin, destination, [], prefs.avoidPoorLighting)
+    trips = await request(points, [], prefs.avoidPoorLighting)
   }
 
   return trips
@@ -113,37 +113,35 @@ type ValhallaTrip = {
   legs: { shape: string; maneuvers?: { type: number; instruction: string; begin_shape_index: number }[] }[]
 }
 
-async function request(origin: LatLng, destination: LatLng, avoid: Report[], preferLit: boolean): Promise<Trip[]> {
+async function request(points: LatLng[], avoid: Report[], preferLit: boolean): Promise<Trip[]> {
   const response = await fetch(`${config.valhallaUrl}/route`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      locations: [
-        { lat: origin.lat, lon: origin.lng },
-        { lat: destination.lat, lon: destination.lng },
-      ],
+      // "break": the student stops at every stop, and each one is announced on arrival.
+      locations: points.map((p) => ({ lat: p.lat, lon: p.lng, type: 'break' })),
       costing: 'pedestrian',
       costing_options: { pedestrian: { use_lit: preferLit ? 1 : 0 } },
       exclude_polygons: avoid.map((r) => square(r, 40)),
-      alternates: 2,
+      // Valhalla only offers alternatives for routes without stops along the way.
+      alternates: points.length === 2 ? 2 : 0,
       units: 'kilometers',
     }),
   })
   const json = (await response.json()) as { trip?: ValhallaTrip; alternates?: { trip: ValhallaTrip }[]; error?: string }
   if (!json.trip) throw new Error(`No walking route found. ${json.error ?? ''}`.trim())
   return [json.trip, ...(json.alternates ?? []).map((a) => a.trip)].map((trip) => {
-    // Two locations → a single leg, so maneuver shape indices index straight into `path`.
-    const path = trip.legs.flatMap((leg) => decodePolyline6(leg.shape))
-    return {
-      path,
-      meters: trip.summary.length * 1000,
-      seconds: trip.summary.time,
-      maneuvers: (trip.legs[0]?.maneuvers ?? []).map((m) => ({
-        type: m.type,
-        instruction: m.instruction,
-        beginIndex: Math.min(m.begin_shape_index, Math.max(path.length - 1, 0)),
-      })),
+    // One leg per stop. Each leg's maneuvers index into that leg's shape, so shift them by
+    // where the leg starts in the joined path.
+    const path: LatLng[] = []
+    const maneuvers: Maneuver[] = []
+    for (const leg of trip.legs) {
+      const offset = path.length
+      path.push(...decodePolyline6(leg.shape))
+      for (const m of leg.maneuvers ?? [])
+        maneuvers.push({ type: m.type, instruction: m.instruction, beginIndex: Math.min(offset + m.begin_shape_index, Math.max(path.length - 1, 0)) })
     }
+    return { path, meters: trip.summary.length * 1000, seconds: trip.summary.time, maneuvers }
   })
 }
 

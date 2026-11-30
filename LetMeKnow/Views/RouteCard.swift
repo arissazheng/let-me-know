@@ -1,25 +1,24 @@
 import SwiftUI
 
-/// F6: the suggested routes and what makes each one safer.
+/// F6: the stops on the trip, the suggested routes and what makes each one safer.
 struct RouteCard: View {
-    var destinationName: String
+    @Binding var stops: [SearchSheet.Destination]
     var routes: [SafeRoute]
     @Binding var selectedID: SafeRoute.ID?
+    var isSharing: Bool
+    var onAddStop: () -> Void
+    var onShare: () -> Void
     var onStart: () -> Void
     var onClose: () -> Void
 
+    /// More stops make the card too tall to leave any map showing.
+    static let maxStops = 5
+    private static let rowHeight: CGFloat = 40
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Safer route to")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(destinationName)
-                        .font(.headline)
-                        .lineLimit(1)
-                }
-                Spacer()
+            HStack(alignment: .top) {
+                stopList
                 Button("End", systemImage: "xmark", action: onClose)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.glass)
@@ -35,18 +34,134 @@ struct RouteCard: View {
                 .buttonStyle(.plain)
             }
 
-            Button(action: onStart) {
-                Label("Start", systemImage: "location.north.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+            HStack(spacing: 10) {
+                Button(action: onShare) {
+                    Label(isSharing ? "Sharing" : "Share", systemImage: isSharing ? "person.wave.2.fill" : "square.and.arrow.up")
+                        .font(.headline)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+                Button(action: onStart) {
+                    Label("Start", systemImage: "location.north.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(.green)
+                .disabled(selectedID == nil)
             }
-            .buttonStyle(.glassProminent)
-            .tint(.green)
-            .disabled(selectedID == nil)
         }
         .padding(16)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
+    }
+
+    /// The stops in the order being dragged, shown until the drag ends; then `stops` is updated once.
+    @State private var draft: [SearchSheet.Destination]?
+    @State private var draggingID: UUID?
+    /// How far the dragged row sits from its current slot.
+    @State private var dragOffset: CGFloat = 0
+    /// Rows the dragged stop has already moved past during this drag.
+    @State private var slotsMoved = 0
+
+    /// Where the trip starts, then each stop: drag a handle to reorder, tap − to remove.
+    private var stopList: some View {
+        let shown = draft ?? stops
+        return VStack(alignment: .leading, spacing: 0) {
+            Label("My Location", systemImage: "location.circle.fill")
+                .foregroundStyle(.secondary)
+                .frame(height: Self.rowHeight)
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, stop in
+                stopRow(stop, index: index, count: shown.count)
+            }
+            if stops.count < Self.maxStops {
+                Button(action: onAddStop) {
+                    Label("Add Stop", systemImage: "plus.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(height: Self.rowHeight)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func stopRow(_ stop: SearchSheet.Destination, index: Int, count: Int) -> some View {
+        let isDragging = draggingID == stop.id
+        return HStack(spacing: 10) {
+            Image(systemName: "\(index + 1).circle.fill")
+                .foregroundStyle(.green)
+            Text(stop.name)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            if count > 1 {
+                Button("Remove \(stop.name)", systemImage: "minus.circle.fill") {
+                    stops.removeAll { $0.id == stop.id }
+                }
+                .labelStyle(.iconOnly)
+                .foregroundStyle(.red)
+                .buttonStyle(.plain)
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 36, height: Self.rowHeight)
+                    .contentShape(.rect)
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { drag(stop.id, by: $0.translation.height) }
+                            .onEnded { _ in endDrag() }
+                    )
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(height: Self.rowHeight)
+        .padding(.horizontal, isDragging ? 8 : 0)
+        .background { if isDragging { Capsule().fill(.background).shadow(radius: 6) } }
+        .padding(.horizontal, isDragging ? -8 : 0)
+        .offset(y: isDragging ? dragOffset : 0)
+        .zIndex(isDragging ? 1 : 0)
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: "Move Up") { move(stop.id, by: -1) }
+        .accessibilityAction(named: "Move Down") { move(stop.id, by: 1) }
+    }
+
+    /// Follows the finger, swapping the stop with its neighbor once it is dragged halfway over it.
+    private func drag(_ id: UUID, by translation: CGFloat) {
+        if draggingID != id {
+            draggingID = id
+            draft = stops
+            slotsMoved = 0
+        }
+        guard var order = draft, var index = order.firstIndex(where: { $0.id == id }) else { return }
+        var offset = translation - CGFloat(slotsMoved) * Self.rowHeight
+        while offset > Self.rowHeight / 2, index < order.count - 1 {
+            order.swapAt(index, index + 1)
+            index += 1
+            slotsMoved += 1
+            offset -= Self.rowHeight
+        }
+        while offset < -Self.rowHeight / 2, index > 0 {
+            order.swapAt(index, index - 1)
+            index -= 1
+            slotsMoved -= 1
+            offset += Self.rowHeight
+        }
+        draft = order
+        dragOffset = offset
+    }
+
+    private func endDrag() {
+        if let draft, draft.map(\.id) != stops.map(\.id) { stops = draft }
+        withAnimation(.snappy) {
+            draft = nil
+            draggingID = nil
+            dragOffset = 0
+        }
+    }
+
+    private func move(_ id: UUID, by step: Int) {
+        guard let index = stops.firstIndex(where: { $0.id == id }), stops.indices.contains(index + step) else { return }
+        stops.swapAt(index, index + step)
     }
 
     private func row(_ route: SafeRoute, isBest: Bool, isSelected: Bool) -> some View {

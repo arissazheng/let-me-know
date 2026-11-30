@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { reportMedia, type MediaItem, type Report } from '../lib/data'
+import { checkReport, reportMedia, type MediaItem, type Report } from '../lib/data'
 import { Clock, Close, ReportBubble } from './Icons'
 
 type FabAction = 'report' | 'police' | '911'
@@ -145,6 +145,8 @@ export function ReportForm({
   const [files, setFiles] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Why the report can't be posted as written; shown in a pop-up until the student closes it. */
+  const [blocked, setBlocked] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const previews = useObjectUrls(files)
 
@@ -152,6 +154,11 @@ export function ReportForm({
     setBusy(true)
     setError(null)
     try {
+      const reason = await checkReport(title.trim(), description.trim())
+      if (reason) {
+        setBlocked(reason)
+        return
+      }
       await onSubmit({ title: title.trim(), description: description.trim(), files })
       onClose()
     } catch (e) {
@@ -202,9 +209,10 @@ export function ReportForm({
       {error && <div className="group-footer destructive">{error}</div>}
       <div className="modal-actions">
         <button className="btn-prominent" disabled={!description.trim() || busy} onClick={submit}>
-          {busy ? 'Submitting…' : 'Confirm'}
+          {busy ? 'Checking…' : 'Confirm'}
         </button>
       </div>
+      {blocked && <BlockedReportAlert reason={blocked} onClose={() => setBlocked(null)} />}
     </GlassModal>
   )
 }
@@ -270,4 +278,26 @@ function useObjectUrls(files: File[]) {
     return () => next.forEach((u) => URL.revokeObjectURL(u))
   }, [files])
   return urls
+}
+
+/**
+ * Shown over the report form when a report has slurs, hateful language, or profiling. Closing it
+ * goes back to the form with everything still filled in, to edit and confirm again.
+ */
+function BlockedReportAlert({ reason, onClose }: { reason: string; onClose: () => void }) {
+  return (
+    <div className="blocked-backdrop" onClick={onClose}>
+      <div className="blocked-alert glass" role="alertdialog" aria-labelledby="blocked-title" onClick={(e) => e.stopPropagation()}>
+        <div className="blocked-head">
+          <span className="blocked-icon" aria-hidden>✋</span>
+          <button className="circle-sm glass glass-interactive" onClick={onClose} aria-label="Close" autoFocus>
+            <Close />
+          </button>
+        </div>
+        <div id="blocked-title" className="blocked-title">This report can't be posted yet</div>
+        <div>{reason}</div>
+        <div className="blocked-hint">Describe what the person did, not who they are. Edit your report and tap Confirm again.</div>
+      </div>
+    </div>
+  )
 }

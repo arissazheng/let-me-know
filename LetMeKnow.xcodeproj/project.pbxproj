@@ -12,6 +12,7 @@
 		146C08524054FB2CE4A59C27 /* AuthModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F14438C4C21F718C9DF0E4C /* AuthModel.swift */; };
 		1B2F5FB9F44E8BFC85F9E728 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = C37FE07A0121274C0B84F56F /* Supabase */; };
 		261BA2C74DDA13C5431CFC35 /* RouteCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96ED4E03D89E398415A05B99 /* RouteCard.swift */; };
+		2F64609EE0EA1B61947EB975 /* RouteShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D22BE5E6F884CC69BA76CAB /* RouteShare.swift */; };
 		36C49114390AC83EC3824C9B /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E37C5C2647E2B7111C52DDE /* Report.swift */; };
 		3E8DB48F758C937796A49CCA /* SearchSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 186EBF3668786E88CE438AB0 /* SearchSheet.swift */; };
 		4406736BA739E2F96E739950 /* CampusStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A58C4D5B694072EFC4C1DED /* CampusStore.swift */; };
@@ -49,6 +50,7 @@
 		2FCC57F52B293B495143B0A2 /* AccountSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSync.swift; sourceTree = "<group>"; };
 		3728470D766AA8EB88975BEA /* SettingsPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPages.swift; sourceTree = "<group>"; };
 		3BB87695DF6E188D240521C4 /* Notifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifier.swift; sourceTree = "<group>"; };
+		3D22BE5E6F884CC69BA76CAB /* RouteShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteShare.swift; sourceTree = "<group>"; };
 		45195546160F37760D480143 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		4973914096AB48ACF983AC62 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		4A58C4D5B694072EFC4C1DED /* CampusStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusStore.swift; sourceTree = "<group>"; };
@@ -99,6 +101,7 @@
 				C71B22F11486F2E9C2405DD3 /* ReportsStore.swift */,
 				9864C397695C3FA53F921840 /* RoutePreferences.swift */,
 				9630D420F46EFC6D56E57BE5 /* RouteService.swift */,
+				3D22BE5E6F884CC69BA76CAB /* RouteShare.swift */,
 				110EB36142DD41223219CBB7 /* SavedPlaces.swift */,
 			);
 			path = Services;
@@ -282,6 +285,7 @@
 				261BA2C74DDA13C5431CFC35 /* RouteCard.swift in Sources */,
 				F9BF1DD708CA2383929A040F /* RoutePreferences.swift in Sources */,
 				F2116FF8D99061432B876266 /* RouteService.swift in Sources */,
+				2F64609EE0EA1B61947EB975 /* RouteShare.swift in Sources */,
 				BFD8FC82A595AD45BCC782C8 /* SavedPlaces.swift in Sources */,
 				3E8DB48F758C937796A49CCA /* SearchSheet.swift in Sources */,
 				0C2D5BF0D7C40E20C84F6A58 /* SettingsPages.swift in Sources */,

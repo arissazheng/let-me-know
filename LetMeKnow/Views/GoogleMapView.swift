@@ -12,7 +12,8 @@ struct GoogleMapView: UIViewRepresentable {
     var showPopulationGlow: Bool
     var routes: [SafeRoute]
     var selectedRouteID: SafeRoute.ID?
-    var destination: CLLocationCoordinate2D?
+    /// The trip's stops in order; the last one is the destination.
+    var stops: [CLLocationCoordinate2D]
     /// Bump to move the camera to `focus`.
     var focus: CLLocationCoordinate2D?
     var focusToken: Int
@@ -59,7 +60,7 @@ struct GoogleMapView: UIViewRepresentable {
 
         coordinator.updatePopulation(populationCells, visible: showPopulationGlow, on: map)
         coordinator.updateReports(showReports ? reports : [], on: map)
-        coordinator.updateRoutes(routes, selected: selectedRouteID, destination: destination, on: map)
+        coordinator.updateRoutes(routes, selected: selectedRouteID, stops: stops, on: map)
 
         if focusToken != coordinator.lastFocusToken, let focus {
             coordinator.lastFocusToken = focusToken
@@ -105,7 +106,7 @@ struct GoogleMapView: UIViewRepresentable {
 
         private var reportMarkers: [UUID: GMSMarker] = [:]
         private var routeLines: [GMSPolyline] = []
-        private var destinationMarker: GMSMarker?
+        private var stopMarkers: [GMSMarker] = []
         private var drawnRoutes: [SafeRoute.ID] = []
         private var drawnSelection: SafeRoute.ID?
         private var populationCount = -1
@@ -163,7 +164,7 @@ struct GoogleMapView: UIViewRepresentable {
             }
         }
 
-        func updateRoutes(_ routes: [SafeRoute], selected: SafeRoute.ID?, destination: CLLocationCoordinate2D?, on map: GMSMapView) {
+        func updateRoutes(_ routes: [SafeRoute], selected: SafeRoute.ID?, stops: [CLLocationCoordinate2D], on map: GMSMapView) {
             let ids = routes.map(\.id)
             guard ids != drawnRoutes || selected != drawnSelection else { return }
             let isNewRouteSet = ids != drawnRoutes
@@ -172,8 +173,8 @@ struct GoogleMapView: UIViewRepresentable {
 
             routeLines.forEach { $0.map = nil }
             routeLines = []
-            destinationMarker?.map = nil
-            destinationMarker = nil
+            stopMarkers.forEach { $0.map = nil }
+            stopMarkers = []
 
             // Draw alternates first so the selected route sits on top.
             for route in routes.filter({ $0.id != selected }) + routes.filter({ $0.id == selected }) {
@@ -190,16 +191,41 @@ struct GoogleMapView: UIViewRepresentable {
                 routeLines.append(line)
             }
 
-            if let destination {
-                let marker = GMSMarker(position: destination)
-                marker.icon = GMSMarker.markerImage(with: GoogleMapView.safeGreen)
+            // A green pin for a single destination; numbered green circles, matching the stop list, for several.
+            for (index, stop) in stops.enumerated() {
+                let marker = GMSMarker(position: stop)
+                if stops.count == 1 {
+                    marker.icon = GMSMarker.markerImage(with: GoogleMapView.safeGreen)
+                } else {
+                    marker.icon = Self.stopIcon(number: index + 1)
+                    marker.groundAnchor = CGPoint(x: 0.5, y: 0.5)
+                }
+                marker.zIndex = 3
                 marker.map = map
-                destinationMarker = marker
+                stopMarkers.append(marker)
             }
 
             if isNewRouteSet, !wasNavigating, let first = routes.first {
                 let bounds = first.path.reduce(GMSCoordinateBounds()) { $0.includingCoordinate($1) }
                 map.animate(with: GMSCameraUpdate.fit(bounds, withPadding: 60))
+            }
+        }
+
+        static func stopIcon(number: Int) -> UIImage {
+            let size = CGSize(width: 26, height: 26)
+            return UIGraphicsImageRenderer(size: size).image { _ in
+                let circle = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1.5, dy: 1.5))
+                GoogleMapView.safeGreen.setFill()
+                circle.fill()
+                UIColor.white.setStroke()
+                circle.lineWidth = 2.5
+                circle.stroke()
+                let text = NSAttributedString(string: "\(number)", attributes: [
+                    .font: UIFont.systemFont(ofSize: 13, weight: .bold),
+                    .foregroundColor: UIColor.white,
+                ])
+                let textSize = text.size()
+                text.draw(at: CGPoint(x: (size.width - textSize.width) / 2, y: (size.height - textSize.height) / 2))
             }
         }
 

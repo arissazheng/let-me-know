@@ -6,8 +6,9 @@ import type { LatLng } from '../lib/geo'
 import { useNavigator } from '../lib/navigation'
 import { usePref } from '../lib/prefs'
 import { passesNear, safeRoutes, type SafeRoute } from '../lib/routing'
+import { sendLink, useRouteShare } from '../lib/routeShare'
 import { supabase } from '../lib/supabase'
-import { Check, Filter, Gear, Locate, Pin, Search } from './Icons'
+import { Check, Filter, Gear, Locate, Pin, Search, ShareIcon } from './Icons'
 import { FocusOn, GlowLayers, NavigationCamera, ReportPins, RouteLines, UserDot } from './MapLayers'
 import { NavigationBar, RerouteAlert, TurnBanner } from './Navigation'
 import { RouteCard } from './RouteCard'
@@ -50,7 +51,11 @@ export function MapScreen({ email }: { email?: string }) {
   const [searchingReportPlace, setSearchingReportPlace] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
 
-  const [destination, setDestination] = useState<Destination | null>(null)
+  /** The trip's stops in order; the last one is the destination. */
+  const [stops, setStops] = useState<Destination[]>([])
+  const destination = stops.at(-1) ?? null
+  const [addingStop, setAddingStop] = useState(false)
+  const share = useRouteShare()
   const [routes, setRoutes] = useState<SafeRoute[]>([])
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null)
   const [routing, setRouting] = useState(false)
@@ -69,8 +74,8 @@ export function MapScreen({ email }: { email?: string }) {
     preferBusierStreets: preferBusierStreets[0],
   }
 
-  async function planRoute(to: Destination | null = destination) {
-    if (!to) return
+  async function planRoute(to: Destination[] = stops) {
+    if (to.length === 0) return
     if (!location) {
       setRouteError('Turn on location to plan a route.')
       return
@@ -78,11 +83,12 @@ export function MapScreen({ email }: { email?: string }) {
     setRouting(true)
     setRouteError(null)
     try {
-      const planned = await safeRoutes(location, to.location, reports, crowdLevel, prefs)
+      const planned = await safeRoutes(location, to.map((s) => s.location), reports, crowdLevel, prefs)
       setRoutes(planned)
       setSelectedRouteId(planned[0]?.id ?? null)
       // Mid-walk re-plans (new report or off route) continue guidance on the new route.
       if (nav && planned[0]) navigator.replace(planned[0])
+      if (planned[0]) share.updateRoute(planned[0], to)
     } catch (e) {
       setRoutes([])
       setRouteError((e as Error).message)
@@ -105,7 +111,9 @@ export function MapScreen({ email }: { email?: string }) {
 
   // Turn-by-turn progress on every location fix; re-plan if the student walks off the route.
   useEffect(() => {
-    if (!nav || !location) return
+    if (!location) return
+    if (share.isSharing) share.updateLocation(location, nav ? nav.remainingSeconds : (selectedRoute?.seconds ?? 0))
+    if (!nav) return
     if (navigator.update(location)) planRoute().then(() => showBanner('Off route. Found a new safer route.'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location])
@@ -134,10 +142,30 @@ export function MapScreen({ email }: { email?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.avoidIncidents, prefs.avoidPoorLighting, prefs.preferBusierStreets])
 
+  const selectedRoute = nav?.route ?? routes.find((r) => r.id === selectedRouteId) ?? null
+
+  /** A new destination, an added or removed stop, or a new order: plan the trip again. */
+  function changeStops(next: Destination[]) {
+    setStops(next)
+    planRoute(next)
+  }
+
+  /** Starts sharing the route with a friend, then opens the share sheet (Messages, etc.) with the link. */
+  async function shareRoute() {
+    if (!selectedRoute) return
+    try {
+      const url = await share.start(selectedRoute, stops, location, nav ? nav.remainingSeconds : selectedRoute.seconds)
+      if ((await sendLink(url)) === 'copied') showBanner('Link copied. Paste it in a text to a friend.')
+    } catch (e) {
+      setRouteError(`Couldn't share your route: ${(e as Error).message}`)
+    }
+  }
+
   function endRoute() {
     navigator.stop()
+    share.stop()
     setRerouteReport(null)
-    setDestination(null)
+    setStops([])
     setRoutes([])
     setSelectedRouteId(null)
     setRouteError(null)
@@ -177,7 +205,7 @@ export function MapScreen({ email }: { email?: string }) {
         <RouteLines
           routes={nav ? [nav.route] : routes}
           selectedId={nav?.route.id ?? selectedRouteId}
-          destination={destination?.location ?? null}
+          stops={stops.map((s) => s.location)}
           fit={!nav}
           onSelect={setSelectedRouteId}
         />
@@ -234,11 +262,26 @@ export function MapScreen({ email }: { email?: string }) {
           </div>
         ) : nav ? (
           <>
-          {!following && (
-            <button className="btn-glass glass glass-interactive recenter" onClick={() => setFollowing(true)}>
-              ▲ Re-center
-            </button>
-          )}
+          <div className="nav-actions">
+            {!following && (
+              <button className="btn-glass glass glass-interactive" onClick={() => setFollowing(true)}>
+                ▲ Re-center
+              </button>
+            )}
+            <span style={{ flex: 1 }} />
+            {share.isSharing ? (
+              <>
+                <button className="btn-glass glass glass-interactive sharing" onClick={shareRoute}>
+                  <ShareIcon className="icon-sm" /> Sharing Live
+                </button>
+                <button className="btn-glass glass glass-interactive" onClick={() => share.stop()}>Stop</button>
+              </>
+            ) : (
+              <button className="btn-glass glass glass-interactive" onClick={shareRoute}>
+                <ShareIcon className="icon-sm" /> Share Live Route
+              </button>
+            )}
+          </div>
           <NavigationBar
             nav={nav}
             muted={navigator.muted}
@@ -255,10 +298,14 @@ export function MapScreen({ email }: { email?: string }) {
             <>
               <div style={{ alignSelf: 'flex-end' }}>{fab}</div>
               <RouteCard
-                destinationName={destination.name}
+                stops={stops}
+                onStopsChange={changeStops}
                 routes={routes}
                 selectedId={selectedRouteId}
+                sharing={share.isSharing}
                 onSelect={setSelectedRouteId}
+                onAddStop={() => setAddingStop(true)}
+                onShare={shareRoute}
                 onStart={startNavigation}
                 onClose={endRoute}
               />
@@ -320,10 +367,15 @@ export function MapScreen({ email }: { email?: string }) {
         <SearchSheet
           near={location ?? center}
           onClose={() => setSearching(false)}
-          onPick={(d) => {
-            setDestination(d)
-            planRoute(d)
-          }}
+          onPick={(d) => changeStops([d])}
+        />
+      )}
+      {addingStop && (
+        <SearchSheet
+          title="Add a Stop"
+          near={location ?? center}
+          onClose={() => setAddingStop(false)}
+          onPick={(d) => changeStops([...stops, d])}
         />
       )}
       {searchingReportPlace && (

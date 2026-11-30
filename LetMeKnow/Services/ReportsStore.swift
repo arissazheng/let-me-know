@@ -74,6 +74,20 @@ final class ReportsStore {
         try await supabase.from("reports").insert(row).execute()
     }
 
+    /// Checks a report for slurs, hateful language, and profiling before it's posted
+    /// (supabase/functions/check-report). Returns why it can't be posted, or nil if it can.
+    /// If the check itself fails, the report goes through: a safety report shouldn't wait on it.
+    static func check(title: String, description: String) async -> String? {
+        struct Body: Encodable { let title: String; let description: String }
+        struct Result: Decodable { let allowed: Bool; let reason: String? }
+        let result: Result? = try? await supabase.functions.invoke(
+            "check-report",
+            options: FunctionInvokeOptions(body: Body(title: title, description: description))
+        )
+        guard let result, !result.allowed else { return nil }
+        return result.reason ?? "This report has language that can't be posted. Please edit it."
+    }
+
     /// A short title summarizing the description (supabase/functions/generate-title); nil if it fails.
     private static func generateTitle(for description: String) async -> String? {
         struct Body: Encodable { let description: String }

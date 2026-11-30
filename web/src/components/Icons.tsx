@@ -76,3 +76,6 @@ export const Pin = ({ className = '' }: Props) => (
     <circle cx="18" cy="17" r="6.5" fill="#8b0000" />
   </svg>
 )
+export const ShareIcon = ({ className = 'icon' }: Props) => (
+  <svg {...base} className={className}><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" /></svg>
+)

@@ -4,7 +4,8 @@ import SwiftUI
 
 /// F5: enter a destination, with starred places and recent searches. Also used to type where an incident happened.
 struct SearchSheet: View {
-    struct Destination {
+    struct Destination: Identifiable {
+        let id = UUID()
         let name: String
         let coordinate: CLLocationCoordinate2D
     }

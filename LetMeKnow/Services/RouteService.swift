@@ -66,15 +66,17 @@ enum RouteError: LocalizedError {
 /// Valhalla pedestrian routing that avoids live incidents and prefers lit streets,
 /// then ranks the alternatives by lighting, crowds, and nearby reports.
 enum RouteService {
+    /// Routes from `origin` through each of `stops` in order (the last one is the destination).
     static func routes(
         from origin: CLLocationCoordinate2D,
-        to destination: CLLocationCoordinate2D,
+        via stops: [CLLocationCoordinate2D],
         reports: [Report],
         crowdLevel: (CLLocationCoordinate2D) -> Double,
         preferences: RoutePreferences
     ) async throws -> [SafeRoute] {
-        let endpoints = [origin, destination].map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
-        // Valhalla can't exclude an area that contains the start or end, so skip those reports.
+        let points = [origin] + stops
+        let endpoints = points.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
+        // Valhalla can't exclude an area that contains the start, a stop, or the end, so skip those reports.
         let avoidable = preferences.avoidIncidents ? reports.filter { report in
             let here = CLLocation(latitude: report.lat, longitude: report.lng)
             return endpoints.allSatisfy { $0.distance(from: here) > 60 }
@@ -82,11 +84,11 @@ enum RouteService {
 
         var raw: [ValhallaTrip]
         do {
-            raw = try await request(origin, destination, avoiding: avoidable, preferLit: preferences.avoidPoorLighting)
+            raw = try await request(points, avoiding: avoidable, preferLit: preferences.avoidPoorLighting)
         } catch {
             // If avoiding every incident leaves no path, fall back to scoring unrestricted routes.
             guard !avoidable.isEmpty else { throw error }
-            raw = try await request(origin, destination, avoiding: [], preferLit: preferences.avoidPoorLighting)
+            raw = try await request(points, avoiding: [], preferLit: preferences.avoidPoorLighting)
         }
 
         let lights = StreetlightIndex.shared
@@ -123,20 +125,18 @@ enum RouteService {
     }
 
     private static func request(
-        _ origin: CLLocationCoordinate2D,
-        _ destination: CLLocationCoordinate2D,
+        _ points: [CLLocationCoordinate2D],
         avoiding reports: [Report],
         preferLit: Bool
     ) async throws -> [ValhallaTrip] {
         let body: [String: Any] = [
-            "locations": [
-                ["lat": origin.latitude, "lon": origin.longitude],
-                ["lat": destination.latitude, "lon": destination.longitude],
-            ],
+            // "break": the student stops at every stop, and each one is announced on arrival.
+            "locations": points.map { ["lat": $0.latitude, "lon": $0.longitude, "type": "break"] },
             "costing": "pedestrian",
             "costing_options": ["pedestrian": ["use_lit": preferLit ? 1.0 : 0.0]],
             "exclude_polygons": reports.map { square(around: $0.coordinate, halfSide: 40) },
-            "alternates": 2,
+            // Valhalla only offers alternatives for routes without stops along the way.
+            "alternates": points.count == 2 ? 2 : 0,
             "units": "kilometers",
         ]
         var urlRequest = URLRequest(url: AppConfig.valhallaURL.appendingPathComponent("route"))
@@ -159,12 +159,18 @@ enum RouteService {
               let seconds = summary["time"] as? Double,
               let legs = trip["legs"] as? [[String: Any]]
         else { return nil }
-        // Two locations → a single leg, so maneuver shape indices index straight into `path`.
-        let path = legs.compactMap { $0["shape"] as? String }.flatMap(decodePolyline6)
-        let maneuvers = (legs.first?["maneuvers"] as? [[String: Any]] ?? []).compactMap { m -> Maneuver? in
-            guard let type = m["type"] as? Int, let text = m["instruction"] as? String,
-                  let begin = m["begin_shape_index"] as? Int else { return nil }
-            return Maneuver(type: type, instruction: text, beginIndex: min(begin, max(path.count - 1, 0)))
+        // One leg per stop. Each leg's maneuvers index into that leg's shape, so shift them by
+        // where the leg starts in the joined path.
+        var path: [CLLocationCoordinate2D] = []
+        var maneuvers: [Maneuver] = []
+        for leg in legs {
+            let offset = path.count
+            path += decodePolyline6(leg["shape"] as? String ?? "")
+            maneuvers += (leg["maneuvers"] as? [[String: Any]] ?? []).compactMap { m -> Maneuver? in
+                guard let type = m["type"] as? Int, let text = m["instruction"] as? String,
+                      let begin = m["begin_shape_index"] as? Int else { return nil }
+                return Maneuver(type: type, instruction: text, beginIndex: min(offset + begin, max(path.count - 1, 0)))
+            }
         }
         return ValhallaTrip(path: path, meters: km * 1000, seconds: seconds, maneuvers: maneuvers)
     }

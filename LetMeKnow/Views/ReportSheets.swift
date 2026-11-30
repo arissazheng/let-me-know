@@ -191,8 +191,21 @@ struct ReportFormView: View {
     @State private var previews: [UIImage?] = []
     @State private var isSubmitting = false
     @State private var errorMessage: String?
+    /// Why the report can't be posted as written; shown in a pop-up until the student closes it.
+    @State private var blockedReason: String?
 
     var body: some View {
+        form
+            .overlay {
+                if let blockedReason {
+                    BlockedReportAlert(reason: blockedReason) { self.blockedReason = nil }
+                        .transition(.scale(scale: 0.9).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy(duration: 0.2), value: blockedReason)
+    }
+
+    private var form: some View {
         GlassModal(onClose: onClose) {
             TextField("Title", text: $title)
                 .font(.title.bold())
@@ -240,7 +253,7 @@ struct ReportFormView: View {
 
             HStack {
                 Spacer()
-                Button(isSubmitting ? "Submitting…" : "Confirm") { Task { await submit() } }
+                Button(isSubmitting ? "Checking…" : "Confirm") { Task { await submit() } }
                     .buttonStyle(.glassProminent)
                     .controlSize(.large)
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmitting)
@@ -293,8 +306,15 @@ struct ReportFormView: View {
     private func submit() async {
         isSubmitting = true
         defer { isSubmitting = false }
+        let title = title.trimmingCharacters(in: .whitespaces)
+        let description = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        errorMessage = nil
+        if let reason = await ReportsStore.check(title: title, description: description) {
+            blockedReason = reason
+            return
+        }
         do {
-            try await onSubmit(title.trimmingCharacters(in: .whitespaces), text.trimmingCharacters(in: .whitespacesAndNewlines), media)
+            try await onSubmit(title, description, media)
             onClose()
         } catch {
             errorMessage = "Couldn't submit: \(error.localizedDescription)"
@@ -381,6 +401,47 @@ struct ReportDetailView: View {
             } placeholder: {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        }
+    }
+}
+
+/// Shown over the report form when a report has slurs, hateful language, or profiling. Closing it
+/// goes back to the form with everything still filled in, to edit and confirm again.
+private struct BlockedReportAlert: View {
+    var reason: String
+    var onClose: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.3)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onClose)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top) {
+                    Image(systemName: "hand.raised.fill")
+                        .font(.title2)
+                        .foregroundStyle(.red)
+                    Spacer()
+                    Button("Close", systemImage: "xmark", action: onClose)
+                        .labelStyle(.iconOnly)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 32, height: 32)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .buttonStyle(.plain)
+                }
+                Text("This report can't be posted yet")
+                    .font(.headline)
+                Text(reason)
+                    .font(.subheadline)
+                Text("Describe what the person did, not who they are. Edit your report and tap Confirm again.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(20)
+            .frame(maxWidth: 340)
+            .glassEffect(.regular, in: .rect(cornerRadius: 28))
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
         }
     }
 }

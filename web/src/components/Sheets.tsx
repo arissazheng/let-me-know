@@ -5,7 +5,8 @@ import { useSavedPlaces, type SavedPlace } from '../lib/savedPlaces'
 import { Clock, Close, Search, Star } from './Icons'
 import { Sheet } from './Sheet'
 
-export type Destination = { name: string; location: LatLng }
+/** A place on the trip; `id` keeps it apart from another stop with the same name. */
+export type Destination = { id: string; name: string; location: LatLng }
 
 /** F5: enter a destination, with starred places and recent searches. Also used to type where an incident happened. */
 export function SearchSheet({
@@ -67,7 +68,7 @@ export function SearchSheet({
 
   function choose(place: SavedPlace) {
     saved.addRecent(place)
-    onPick({ name: place.name, location: { lat: place.lat, lng: place.lng } })
+    onPick({ id: crypto.randomUUID(), name: place.name, location: { lat: place.lat, lng: place.lng } })
     onClose()
   }
 

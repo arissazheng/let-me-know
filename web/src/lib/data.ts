@@ -114,6 +114,19 @@ export async function submitReport(report: { title: string; description: string;
   if (error) throw error
 }
 
+/**
+ * Checks a report for slurs, hateful language, and profiling before it's posted
+ * (supabase/functions/check-report). Returns why it can't be posted, or null if it can.
+ * If the check itself fails, the report goes through: a safety report shouldn't wait on it.
+ */
+export async function checkReport(title: string, description: string): Promise<string | null> {
+  const { data, error } = await supabase.functions.invoke<{ allowed: boolean; reason: string | null }>('check-report', {
+    body: { title, description },
+  })
+  if (error || !data || data.allowed) return null
+  return data.reason ?? "This report has language that can't be posted. Please edit it."
+}
+
 /** A short title summarizing the description (supabase/functions/generate-title); null if it fails. */
 async function generateTitle(description: string): Promise<string | null> {
   const { data, error } = await supabase.functions.invoke<{ title: string | null }>('generate-title', { body: { description } })
