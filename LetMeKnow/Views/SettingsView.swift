@@ -48,7 +48,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Population Map")
                 } footer: {
-                    Text("While the app is open, sends your approximate location (rounded to about 10 m) as you move, about once a minute. It's only used to show how crowded areas are, never who is where.")
+                    Text("While the app is open, sends your approximate location (rounded to about 10 m) as you move, about once a minute. It's only used to show how crowded areas are, never who is where. While you ride a bus or train in the app, your bus's position is also sent every 15 seconds, with no link to you, so others can see when it will reach their stop.")
                 }
 
                 Section {
