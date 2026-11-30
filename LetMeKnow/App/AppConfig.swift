@@ -9,7 +9,7 @@ enum AppConfig {
     static let valhallaURL = URL(string: value("ValhallaURL"))!
 
     /// The web app, where a friend opens a shared route (…/?share=<id>): Vercel's address for the v3 branch.
-    static let shareWebURL = URL(string: "https://let-me-know-git-v3-arissa-zhengs-projects.vercel.app/")!
+    static let shareWebURL = URL(string: "https://letmeknow-v3.vercel.app/")!
 
     /// Must also be listed under Supabase → Authentication → URL Configuration → Redirect URLs.
     static let signInRedirect = URL(string: "letmeknow://login-callback")!
