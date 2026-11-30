@@ -308,14 +308,14 @@ async function transitRequest(from: LatLng, to: LatLng, mode: TravelMode, altern
   })
   const json = (await response.json()) as { routes?: GoogleRoute[]; error?: { message?: string } }
   if (json.error) throw noRoute(mode, json.error.message)
-  const trips = (json.routes ?? []).map(parseTransit).filter((t): t is Trip => t !== null)
+  const trips = (json.routes ?? []).map((r) => parseTransit(r, mode)).filter((t): t is Trip => t !== null)
   if (trips.length === 0) throw noRoute(mode)
   return trips
 }
 
 const seconds = (duration?: string) => Number.parseFloat(duration ?? '0') || 0
 
-function parseTransit(route: GoogleRoute): Trip | null {
+function parseTransit(route: GoogleRoute, mode: TravelMode): Trip | null {
   const path: LatLng[] = []
   const maneuvers: Maneuver[] = []
   const legs: RouteLeg[] = []
@@ -345,6 +345,8 @@ function parseTransit(route: GoogleRoute): Trip | null {
   }
   if (path.length < 2) return null
   maneuvers.push({ type: 4, instruction: 'You have arrived.', beginIndex: path.length - 1 })
+  // Google answers with a walk when that beats waiting for a ride.
+  summary ??= `Walking is quicker than ${mode === 'bus' ? 'the bus' : 'the train'} here`
   return { path, meters: route.distanceMeters ?? 0, seconds: seconds(route.duration), maneuvers, legs, summary }
 }
 

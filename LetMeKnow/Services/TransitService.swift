@@ -108,12 +108,12 @@ enum TransitService {
         let (data, _) = try await URLSession.shared.data(for: request)
         let response = try JSONDecoder().decode(Response.self, from: data)
         if let message = response.error?.message { throw RouteError.noRoute(mode, message) }
-        let trips = (response.routes ?? []).compactMap(parse)
+        let trips = (response.routes ?? []).compactMap { parse($0, mode: mode) }
         if trips.isEmpty { throw RouteError.noRoute(mode, "") }
         return trips
     }
 
-    private static func parse(_ route: Response.Route) -> Trip? {
+    private static func parse(_ route: Response.Route, mode: TravelMode) -> Trip? {
         var path: [CLLocationCoordinate2D] = []
         var maneuvers: [Maneuver] = []
         var legs: [RouteLeg] = []
@@ -134,6 +134,8 @@ enum TransitService {
         }
         guard path.count > 1 else { return nil }
         maneuvers.append(Maneuver(type: 4, instruction: "You have arrived.", beginIndex: path.count - 1))
+        // Google answers with a walk when that beats waiting for a ride.
+        if summary == nil { summary = "Walking is quicker than \(mode == .bus ? "the bus" : "the train") here" }
         return Trip(path: path, meters: route.distanceMeters ?? 0, seconds: seconds(route.duration), maneuvers: maneuvers, legs: legs, summary: summary)
     }
 
