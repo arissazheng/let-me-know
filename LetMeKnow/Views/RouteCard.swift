@@ -222,7 +222,10 @@ struct RouteCard: View {
             }
             // Tapping a bus or train route shows what riders say about its lines.
             if isSelected {
-                ForEach(route.rides, id: \.self) { ride in rideInfo(ride) }
+                ForEach(Array(route.rides.enumerated()), id: \.element) { i, ride in
+                    // A line ridden twice (one leg per stop) shows its scores once.
+                    rideInfo(ride, showScores: !route.rides[..<i].contains { $0.key == ride.key })
+                }
             }
             HStack(spacing: 6) {
                 chip(
@@ -246,9 +249,11 @@ struct RouteCard: View {
     }
 
     /// "Bus 51B · Crowded 3.2/5 · Clean 4.1/5 (12 ratings)" and, when a rider's bus is near, when it will reach the stop.
-    private func rideInfo(_ ride: Ride) -> some View {
+    private func rideInfo(_ ride: Ride, showScores: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            if let scores = transitInfo.scores[ride.key] {
+            if !showScores {
+                EmptyView()
+            } else if let scores = transitInfo.scores[ride.key] {
                 Text("\(ride.name): crowdedness \(scores.crowdedness, specifier: "%.1f")/5 · cleanliness \(scores.cleanliness, specifier: "%.1f")/5 · \(scores.ratings) rating\(scores.ratings == 1 ? "" : "s")")
             } else {
                 Text("\(ride.name): no rider ratings yet")

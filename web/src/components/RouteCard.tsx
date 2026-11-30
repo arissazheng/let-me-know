@@ -78,16 +78,18 @@ export function RouteCard({
           {route.summary && <div className="transit-summary">{route.summary}</div>}
           {/* Tapping a bus or train route shows what riders say about its lines. */}
           {route.id === selectedId &&
-            route.rides.map((ride) => {
+            route.rides.map((ride, i) => {
               const s = transitInfo.scores[ride.key]
+              // A line ridden twice (one leg per stop) shows its scores once.
+              const showScores = !route.rides.slice(0, i).some((r) => r.key === ride.key)
               const live = transitInfo.liveSeconds(ride)
               return (
                 <div key={ride.maneuverIndex} className="ride-info">
-                  <div>
+                  {showScores && <div>
                     {s
                       ? `${ride.name}: crowdedness ${s.crowdedness.toFixed(1)}/5 · cleanliness ${s.cleanliness.toFixed(1)}/5 · ${s.ratings} rating${s.ratings === 1 ? '' : 's'}`
                       : `${ride.name}: no rider ratings yet`}
-                  </div>
+                  </div>}
                   {live !== null && (
                     <div className="ride-live">
                       {live < 60 ? `Live: a rider's bus is at ${ride.stopName} now` : `Live: a rider's bus is about ${Math.round(live / 60)} min from ${ride.stopName}`}
