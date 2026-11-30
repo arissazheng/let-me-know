@@ -372,7 +372,6 @@ input, textarea { font: inherit; color: inherit; }
 /* Its own row under the close button, so the text centers on the card. */
 .report-pager { display: flex; align-items: center; gap: 10px; margin-top: 36px; }
 .report-pager > div { flex: 1; text-align: center; display: flex; flex-direction: column; }
-.report-pager small { color: var(--secondary-label); font-size: 12px; font-weight: 600; }
 .report-pager button { font-size: 22px; line-height: 1; }
 .report-pager button:disabled { opacity: 0.35; }
 /* What riders say about a bus or train line, on the route card. */

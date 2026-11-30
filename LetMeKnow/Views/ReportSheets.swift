@@ -406,21 +406,15 @@ struct ReportDetailView: View {
         }
     }
 
-    /// "Probably the same incident · 2 of 3", with arrows; swiping the report sideways works too.
+    /// "2 of 3", with arrows; swiping the report sideways works too.
     private var pager: some View {
         HStack(spacing: 10) {
             Button("Newer report", systemImage: "chevron.left") { show(current - 1) }
                 .disabled(current == 0)
-            VStack(spacing: 1) {
-                Text("\(reports.count) reports, probably the same incident")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                Text("\(current + 1) of \(reports.count)")
-                    .font(.subheadline.weight(.semibold))
-                    .contentTransition(.numericText())
-            }
-            .frame(maxWidth: .infinity)
+            Text("\(current + 1) of \(reports.count)")
+                .font(.subheadline.weight(.semibold))
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity)
             Button("Older report", systemImage: "chevron.right") { show(current + 1) }
                 .disabled(current == reports.count - 1)
         }
@@ -529,7 +523,7 @@ struct ReportDiscussionView: View {
                     Task { await discussion.toggleVote() }
                 }
                 Spacer()
-                Label("\(discussion.comments.count) comment\(discussion.comments.count == 1 ? "" : "s")", systemImage: "bubble.left.and.bubble.right")
+                Text("\(discussion.comments.count) comment\(discussion.comments.count == 1 ? "" : "s")")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

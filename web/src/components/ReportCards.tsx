@@ -233,7 +233,6 @@ export function ReportView({ reports, onClose }: { reports: Report[]; onClose: (
         <div className="report-pager">
           <button className="circle-sm glass glass-interactive" disabled={current === 0} onClick={() => show(current - 1)} aria-label="Newer report">‹</button>
           <div aria-live="polite">
-            <small>{reports.length} reports, probably the same incident</small>
             <strong>{current + 1} of {reports.length}</strong>
           </div>
           <button className="circle-sm glass glass-interactive" disabled={current === reports.length - 1} onClick={() => show(current + 1)} aria-label="Older report">›</button>
