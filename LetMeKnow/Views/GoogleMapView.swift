@@ -168,7 +168,6 @@ struct GoogleMapView: UIViewRepresentable {
                 let marker = GMSMarker(position: group.coordinate)
                 if group.reports.count > 1 {
                     marker.icon = Self.countIcon(group.reports.count)
-                    marker.groundAnchor = CGPoint(x: 0.5, y: 0.5)
                 } else {
                     marker.icon = GMSMarker.markerImage(with: .systemRed)
                 }
@@ -179,22 +178,27 @@ struct GoogleMapView: UIViewRepresentable {
             }
         }
 
-        /// A red circle with how many reports share the pin.
+        /// A red map pin with how many reports share it, in the pin's head.
         static func countIcon(_ count: Int) -> UIImage {
-            let size = CGSize(width: 34, height: 34)
+            let size = CGSize(width: 32, height: 43)
             return UIGraphicsImageRenderer(size: size).image { _ in
-                let circle = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2))
+                // The usual teardrop pin: a circle on top narrowing to a point at the bottom middle.
+                let w = size.width, h = size.height, r = w / 2 - 1.5
+                let pin = UIBezierPath()
+                pin.addArc(withCenter: CGPoint(x: w / 2, y: r + 1.5), radius: r, startAngle: .pi * 0.8, endAngle: .pi * 0.2, clockwise: true)
+                pin.addLine(to: CGPoint(x: w / 2, y: h - 1.5))
+                pin.close()
                 UIColor.systemRed.setFill()
-                circle.fill()
+                pin.fill()
                 UIColor.white.setStroke()
-                circle.lineWidth = 3
-                circle.stroke()
+                pin.lineWidth = 2
+                pin.stroke()
                 let text = NSAttributedString(string: "\(count)", attributes: [
-                    .font: UIFont.systemFont(ofSize: 15, weight: .bold),
+                    .font: UIFont.systemFont(ofSize: 16, weight: .bold),
                     .foregroundColor: UIColor.white,
                 ])
                 let textSize = text.size()
-                text.draw(at: CGPoint(x: (size.width - textSize.width) / 2, y: (size.height - textSize.height) / 2))
+                text.draw(at: CGPoint(x: (w - textSize.width) / 2, y: r + 1.5 - textSize.height / 2))
             }
         }
 

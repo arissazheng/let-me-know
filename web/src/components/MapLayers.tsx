@@ -105,6 +105,13 @@ export function GlowLayers({
 }
 
 /** F3: a red pin per live report. */
+/** A red map pin with room for a count in its head. */
+const countPin =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="43" viewBox="0 0 36 48"><path d="M18 1.5C9 1.5 1.5 8.6 1.5 17.5 1.5 29.6 18 46.5 18 46.5s16.5-16.9 16.5-29C34.5 8.6 27 1.5 18 1.5Z" fill="#ff3b30" stroke="#fff" stroke-width="2"/></svg>',
+  )
+
 /** F3: a red pin per incident; reports that are probably the same incident share a pin with a count. */
 export function ReportPins({ reports, onSelect }: { reports: Report[]; onSelect: (group: Report[]) => void }) {
   const groups = useMemo(() => groupReports(reports), [reports])
@@ -124,7 +131,7 @@ export function ReportPins({ reports, onSelect }: { reports: Report[]; onSelect:
             zIndex={2}
             title={`${group.length} reports, probably the same incident`}
             label={{ text: String(group.length), color: '#fff', fontSize: '14px', fontWeight: '700' }}
-            icon={{ path: google.maps.SymbolPath.CIRCLE, scale: 15, fillColor: '#ff3b30', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 }}
+            icon={{ url: countPin, scaledSize: new google.maps.Size(32, 43), labelOrigin: new google.maps.Point(16, 15) }}
           />
         ) : (
           <Marker key={key} position={position} onClick={() => onSelect(group)} zIndex={2} />

@@ -411,6 +411,7 @@ struct ReportDetailView: View {
                 Text("\(reports.count) reports, probably the same incident")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                 Text("\(current + 1) of \(reports.count)")
                     .font(.subheadline.weight(.semibold))
                     .contentTransition(.numericText())
@@ -422,7 +423,8 @@ struct ReportDetailView: View {
         .labelStyle(.iconOnly)
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
-        .padding(.trailing, 44)
+        // Its own row under the close button, so the text centers on the card.
+        .padding(.top, 40)
         .contentShape(.rect)
         .gesture(swipe)
         .accessibilityElement(children: .contain)

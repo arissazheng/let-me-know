@@ -369,7 +369,8 @@ input, textarea { font: inherit; color: inherit; }
 .shared-stops li.arrived .stop-badge { background: var(--secondary-label); }
 .shared-eta { font-weight: 600; white-space: nowrap; }
 /* Paging through reports that are probably the same incident. */
-.report-pager { display: flex; align-items: center; gap: 10px; margin-right: 48px; }
+/* Its own row under the close button, so the text centers on the card. */
+.report-pager { display: flex; align-items: center; gap: 10px; margin-top: 36px; }
 .report-pager > div { flex: 1; text-align: center; display: flex; flex-direction: column; }
 .report-pager small { color: var(--secondary-label); font-size: 12px; font-weight: 600; }
 .report-pager button { font-size: 22px; line-height: 1; }
