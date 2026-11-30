@@ -217,13 +217,48 @@ export function ReportForm({
   )
 }
 
-/** F3: a report's title, place, description, and a media library (large view + thumbnails). */
-export function ReportView({ report, onClose }: { report: Report; onClose: () => void }) {
+/**
+ * F3: a report's title, place, description, and a media library (large view + thumbnails). Several
+ * reports that are probably the same incident can be paged through with the arrows or a swipe.
+ */
+export function ReportView({ reports, onClose }: { reports: Report[]; onClose: () => void }) {
+  const [current, setCurrent] = useState(0)
+  const swipeStart = useRef<number | null>(null)
+  const report = reports[Math.min(current, reports.length - 1)]
+  const show = (next: number) => next >= 0 && next < reports.length && setCurrent(next)
+  return (
+    <GlassModal onClose={onClose}>
+      {reports.length > 1 && (
+        <div className="report-pager">
+          <button className="circle-sm glass glass-interactive" disabled={current === 0} onClick={() => show(current - 1)} aria-label="Newer report">‹</button>
+          <div aria-live="polite">
+            <small>{reports.length} reports, probably the same incident</small>
+            <strong>{current + 1} of {reports.length}</strong>
+          </div>
+          <button className="circle-sm glass glass-interactive" disabled={current === reports.length - 1} onClick={() => show(current + 1)} aria-label="Older report">›</button>
+        </div>
+      )}
+      <div
+        onPointerDown={(e) => (swipeStart.current = e.clientX)}
+        onPointerUp={(e) => {
+          if (swipeStart.current === null) return
+          const dx = e.clientX - swipeStart.current
+          swipeStart.current = null
+          if (Math.abs(dx) > 50) show(current + (dx < 0 ? 1 : -1))
+        }}
+      >
+        <ReportDetails key={report.id} report={report} />
+      </div>
+    </GlassModal>
+  )
+}
+
+function ReportDetails({ report }: { report: Report }) {
   const media = reportMedia(report)
   const [index, setIndex] = useState(0)
   const current: MediaItem | undefined = media[index]
   return (
-    <GlassModal onClose={onClose}>
+    <>
       <h2 className="report-title">{report.title || 'Incident report'}</h2>
       <div className="report-meta">
         {report.place_name && (
@@ -258,7 +293,7 @@ export function ReportView({ report, onClose }: { report: Report; onClose: () =>
           )}
         </div>
       )}
-    </GlassModal>
+    </>
   )
 }
 

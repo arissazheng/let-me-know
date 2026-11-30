@@ -231,3 +231,21 @@ function bearing(a: LatLng, b: LatLng) {
   const x = Math.cos(toRad(a.lat)) * Math.sin(toRad(b.lat)) - Math.sin(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.cos(toRad(b.lng - a.lng))
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360
 }
+
+/**
+ * Reports that are probably about the same incident: filed within 150 m and an hour of another
+ * report in the group. They share one pin on the map, and their details can be swiped through.
+ * Each group is newest first.
+ */
+export function groupReports(reports: Report[]): Report[][] {
+  const groups: Report[][] = []
+  const time = (r: Report) => new Date(r.created_at).getTime()
+  for (const report of [...reports].sort((a, b) => time(a) - time(b))) {
+    const match = groups.find((members) =>
+      members.some((other) => Math.abs(time(other) - time(report)) <= 60 * 60 * 1000 && distance(other, report) <= 150),
+    )
+    if (match) match.push(report)
+    else groups.push([report])
+  }
+  return groups.map((g) => g.sort((a, b) => time(b) - time(a)))
+}

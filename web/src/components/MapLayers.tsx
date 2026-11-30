@@ -3,7 +3,7 @@ import { GoogleMapsOverlay } from '@deck.gl/google-maps'
 import { Marker, Polyline, useMap } from '@vis.gl/react-google-maps'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { colors } from '../lib/config'
-import type { PopulationCell, Report } from '../lib/data'
+import { groupReports, type PopulationCell, type Report } from '../lib/data'
 import type { LatLng } from '../lib/geo'
 import type { SafeRoute } from '../lib/routing'
 import { useStreetlights, type Streetlight } from '../lib/streetlights'
@@ -105,12 +105,31 @@ export function GlowLayers({
 }
 
 /** F3: a red pin per live report. */
-export function ReportPins({ reports, onSelect }: { reports: Report[]; onSelect: (r: Report) => void }) {
+/** F3: a red pin per incident; reports that are probably the same incident share a pin with a count. */
+export function ReportPins({ reports, onSelect }: { reports: Report[]; onSelect: (group: Report[]) => void }) {
+  const groups = useMemo(() => groupReports(reports), [reports])
   return (
     <>
-      {reports.map((r) => (
-        <Marker key={r.id} position={{ lat: r.lat, lng: r.lng }} onClick={() => onSelect(r)} zIndex={2} />
-      ))}
+      {groups.map((group) => {
+        const position = {
+          lat: group.reduce((sum, r) => sum + r.lat, 0) / group.length,
+          lng: group.reduce((sum, r) => sum + r.lng, 0) / group.length,
+        }
+        const key = group.map((r) => r.id).sort().join(',')
+        return group.length > 1 ? (
+          <Marker
+            key={key}
+            position={position}
+            onClick={() => onSelect(group)}
+            zIndex={2}
+            title={`${group.length} reports, probably the same incident`}
+            label={{ text: String(group.length), color: '#fff', fontSize: '14px', fontWeight: '700' }}
+            icon={{ path: google.maps.SymbolPath.CIRCLE, scale: 15, fillColor: '#ff3b30', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 }}
+          />
+        ) : (
+          <Marker key={key} position={position} onClick={() => onSelect(group)} zIndex={2} />
+        )
+      })}
     </>
   )
 }

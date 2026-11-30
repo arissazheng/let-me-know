@@ -26,7 +26,8 @@ struct GoogleMapView: UIViewRepresentable {
     var onCameraIdle: (CLLocationCoordinate2D) -> Void
     /// The student panned, zoomed, rotated, or tilted the map themselves.
     var onUserGesture: () -> Void
-    var onSelectReport: (Report) -> Void
+    /// The reports under a tapped pin (several when they're probably the same incident).
+    var onSelectReport: ([Report]) -> Void
     var onSelectRoute: (SafeRoute.ID) -> Void
 
     static let berkeley = CLLocationCoordinate2D(latitude: 37.8690, longitude: -122.2595)
@@ -110,7 +111,8 @@ struct GoogleMapView: UIViewRepresentable {
             return layer
         }()
 
-        private var reportMarkers: [UUID: GMSMarker] = [:]
+        private var reportMarkers: [String: GMSMarker] = [:]
+        private var reportGroups: [String: ReportGroup] = [:]
         private var routeLines: [GMSPolyline] = []
         private var stopMarkers: [GMSMarker] = []
         private var drawnRoutes: [SafeRoute.ID] = []
@@ -154,19 +156,45 @@ struct GoogleMapView: UIViewRepresentable {
             populationLayer.map = visible && !cells.isEmpty ? map : nil
         }
 
+        /// One red pin per incident; reports that are probably the same incident share a pin with a count.
         func updateReports(_ reports: [Report], on map: GMSMapView) {
-            let ids = Set(reports.map(\.id))
-            for (id, marker) in reportMarkers where !ids.contains(id) {
+            let groups = ReportGroup.group(reports)
+            reportGroups = Dictionary(uniqueKeysWithValues: groups.map { ($0.id, $0) })
+            for (id, marker) in reportMarkers where reportGroups[id] == nil {
                 marker.map = nil
                 reportMarkers[id] = nil
             }
-            for report in reports where reportMarkers[report.id] == nil {
-                let marker = GMSMarker(position: report.coordinate)
-                marker.icon = GMSMarker.markerImage(with: .systemRed)
-                marker.userData = report.id
+            for group in groups where reportMarkers[group.id] == nil {
+                let marker = GMSMarker(position: group.coordinate)
+                if group.reports.count > 1 {
+                    marker.icon = Self.countIcon(group.reports.count)
+                    marker.groundAnchor = CGPoint(x: 0.5, y: 0.5)
+                } else {
+                    marker.icon = GMSMarker.markerImage(with: .systemRed)
+                }
+                marker.userData = group.id
                 marker.zIndex = 2
                 marker.map = map
-                reportMarkers[report.id] = marker
+                reportMarkers[group.id] = marker
+            }
+        }
+
+        /// A red circle with how many reports share the pin.
+        static func countIcon(_ count: Int) -> UIImage {
+            let size = CGSize(width: 34, height: 34)
+            return UIGraphicsImageRenderer(size: size).image { _ in
+                let circle = UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2))
+                UIColor.systemRed.setFill()
+                circle.fill()
+                UIColor.white.setStroke()
+                circle.lineWidth = 3
+                circle.stroke()
+                let text = NSAttributedString(string: "\(count)", attributes: [
+                    .font: UIFont.systemFont(ofSize: 15, weight: .bold),
+                    .foregroundColor: UIColor.white,
+                ])
+                let textSize = text.size()
+                text.draw(at: CGPoint(x: (size.width - textSize.width) / 2, y: (size.height - textSize.height) / 2))
             }
         }
 
@@ -236,8 +264,8 @@ struct GoogleMapView: UIViewRepresentable {
         }
 
         func mapView(_ mapView: GMSMapView, didTap marker: GMSMarker) -> Bool {
-            guard let id = marker.userData as? UUID, let report = parent.reports.first(where: { $0.id == id }) else { return false }
-            parent.onSelectReport(report)
+            guard let id = marker.userData as? String, let group = reportGroups[id] else { return false }
+            parent.onSelectReport(group.reports)
             return true
         }
 

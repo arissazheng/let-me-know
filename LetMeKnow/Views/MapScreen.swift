@@ -27,7 +27,8 @@ struct MapScreen: View {
     @State private var focus: CLLocationCoordinate2D?
     @State private var focusToken = 0
 
-    @State private var selectedReport: Report?
+    /// The reports being read: one, or several that are probably the same incident.
+    @State private var selectedReports: [Report]?
     @State private var isPlacingReport = false
     @State private var isWritingReport = false
     @State private var reportCoordinate = GoogleMapView.berkeley
@@ -79,7 +80,7 @@ struct MapScreen: View {
                 bottomPadding: mapBottomPadding,
                 onCameraIdle: { cameraCenter = $0 },
                 onUserGesture: { if navigator.isActive { isFollowing = false } },
-                onSelectReport: { selectedReport = $0 },
+                onSelectReport: { selectedReports = $0 },
                 onSelectRoute: { selectedRouteID = $0 }
             )
             .ignoresSafeArea()
@@ -112,7 +113,7 @@ struct MapScreen: View {
                 }
                 if let report = rerouteReport {
                     RerouteAlert(report: report) {
-                        selectedReport = report
+                        selectedReports = [report]
                         rerouteReport = nil
                     } onClose: {
                         rerouteReport = nil
@@ -135,8 +136,8 @@ struct MapScreen: View {
             .animation(.snappy, value: rerouteReport?.id)
             .animation(.snappy, value: isFollowing)
 
-            if let report = selectedReport {
-                ReportDetailView(report: report) { selectedReport = nil }
+            if let reports = selectedReports {
+                ReportDetailView(reports: reports) { selectedReports = nil }
             }
             if isWritingReport {
                 ReportFormView { title, text, media in
@@ -147,7 +148,7 @@ struct MapScreen: View {
                 }
             }
         }
-        .animation(.snappy(duration: 0.25), value: selectedReport?.id)
+        .animation(.snappy(duration: 0.25), value: selectedReports?.first?.id)
         .animation(.snappy(duration: 0.25), value: isWritingReport)
         .sheet(isPresented: $isSearching) {
             SearchSheet(near: location.coordinate ?? cameraCenter) { picked in

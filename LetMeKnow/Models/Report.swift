@@ -97,3 +97,38 @@ struct NewReport: Encodable {
         case placeName = "place_name"
     }
 }
+
+/// Reports that are probably about the same incident: filed within 150 m and an hour of another
+/// report in the group. They share one pin on the map, and their details can be swiped through.
+struct ReportGroup: Identifiable {
+    /// Newest first.
+    let reports: [Report]
+
+    /// Changes whenever a report joins or leaves, so the map redraws the pin.
+    var id: String { reports.map(\.id.uuidString).sorted().joined(separator: ",") }
+
+    var coordinate: CLLocationCoordinate2D {
+        .init(
+            latitude: reports.map(\.lat).reduce(0, +) / Double(reports.count),
+            longitude: reports.map(\.lng).reduce(0, +) / Double(reports.count)
+        )
+    }
+
+    static let radius: CLLocationDistance = 150
+    static let window: TimeInterval = 60 * 60
+
+    static func group(_ reports: [Report]) -> [ReportGroup] {
+        var groups: [[Report]] = []
+        for report in reports.sorted(by: { $0.createdAt < $1.createdAt }) {
+            let here = CLLocation(latitude: report.lat, longitude: report.lng)
+            let match = groups.firstIndex { members in
+                members.contains { other in
+                    abs(other.createdAt.timeIntervalSince(report.createdAt)) <= window
+                        && CLLocation(latitude: other.lat, longitude: other.lng).distance(from: here) <= radius
+                }
+            }
+            if let match { groups[match].append(report) } else { groups.append([report]) }
+        }
+        return groups.map { ReportGroup(reports: $0.sorted { $0.createdAt > $1.createdAt }) }
+    }
+}

@@ -324,15 +324,30 @@ struct ReportFormView: View {
 
 /// F3: a report's title, place, description, and a media library (large view + thumbnails).
 struct ReportDetailView: View {
-    var report: Report
+    /// One report, or several that are probably the same incident (newest first).
+    var reports: [Report]
     var onClose: () -> Void
+    @State private var current = 0
     @State private var index = 0
+
+    init(reports: [Report], onClose: @escaping () -> Void) {
+        self.reports = reports
+        self.onClose = onClose
+    }
+
+    init(report: Report, onClose: @escaping () -> Void) {
+        self.init(reports: [report], onClose: onClose)
+    }
+
+    private var report: Report { reports[min(current, reports.count - 1)] }
 
     var body: some View {
         GlassModal(onClose: onClose) {
+            if reports.count > 1 { pager }
+
             Text(report.title ?? "Incident report")
                 .font(.title.bold())
-                .padding(.trailing, 44)
+                .padding(.trailing, reports.count > 1 ? 0 : 44)
 
             VStack(alignment: .leading, spacing: 6) {
                 if let place = report.placeName {
@@ -354,6 +369,8 @@ struct ReportDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14)
                 .background(.background.opacity(0.7), in: .rect(cornerRadius: 16))
+                .contentShape(.rect)
+                .gesture(swipe, isEnabled: reports.count > 1)
 
             let media = report.attachments
             if media.indices.contains(index) {
@@ -382,6 +399,47 @@ struct ReportDetailView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// "Probably the same incident · 2 of 3", with arrows; swiping the report sideways works too.
+    private var pager: some View {
+        HStack(spacing: 10) {
+            Button("Newer report", systemImage: "chevron.left") { show(current - 1) }
+                .disabled(current == 0)
+            VStack(spacing: 1) {
+                Text("\(reports.count) reports, probably the same incident")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text("\(current + 1) of \(reports.count)")
+                    .font(.subheadline.weight(.semibold))
+                    .contentTransition(.numericText())
+            }
+            .frame(maxWidth: .infinity)
+            Button("Older report", systemImage: "chevron.right") { show(current + 1) }
+                .disabled(current == reports.count - 1)
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .padding(.trailing, 44)
+        .contentShape(.rect)
+        .gesture(swipe)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 30).onEnded { drag in
+            guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
+            show(current + (drag.translation.width < 0 ? 1 : -1))
+        }
+    }
+
+    private func show(_ next: Int) {
+        guard reports.indices.contains(next) else { return }
+        withAnimation(.snappy) {
+            current = next
+            index = 0
         }
     }
 

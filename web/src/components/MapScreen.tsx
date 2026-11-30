@@ -44,7 +44,9 @@ export function MapScreen({ email }: { email?: string }) {
   /** Where the next focus moves the map; null means the student's location. */
   const [focusTarget, setFocusTarget] = useState<LatLng | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [selectedReport, setSelectedReport] = useState<Report | null>(null)
+  /** The reports being read: one, or several that are probably the same incident. */
+  const [selectedReports, setSelectedReports] = useState<Report[] | null>(null)
+  const setSelectedReport = (report: Report | null) => setSelectedReports(report ? [report] : null)
   const [placing, setPlacing] = useState(false)
   const [reportAt, setReportAt] = useState<LatLng | null>(null)
   const [searching, setSearching] = useState(false)
@@ -202,7 +204,7 @@ export function MapScreen({ email }: { email?: string }) {
         onDragstart={() => nav && setFollowing(false)}
       >
         <GlowLayers cells={cells} showLights={showLights} showPopulation={showPopulation} dimmed={!!nav} />
-        {showReports && <ReportPins reports={reports} onSelect={setSelectedReport} />}
+        {showReports && <ReportPins reports={reports} onSelect={setSelectedReports} />}
         <RouteLines
           routes={nav ? [nav.route] : routes}
           selectedId={nav?.route.id ?? selectedRouteId}
@@ -398,7 +400,7 @@ export function MapScreen({ email }: { email?: string }) {
         />
       )}
       {/* Last, so a report opened from the Incident Tracker shows above Settings. */}
-      {selectedReport && <ReportView report={selectedReport} onClose={() => setSelectedReport(null)} />}
+      {selectedReports && <ReportView reports={selectedReports} onClose={() => setSelectedReports(null)} />}
     </div>
   )
 }
