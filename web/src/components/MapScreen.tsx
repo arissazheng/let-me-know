@@ -5,12 +5,13 @@ import { submitReport, useLocation, usePopulation, useReports, type Report } fro
 import type { LatLng } from '../lib/geo'
 import { useNavigator } from '../lib/navigation'
 import { usePref } from '../lib/prefs'
-import { passesNear, safeRoutes, type SafeRoute, type TravelMode } from '../lib/routing'
+import { passesNear, safeRoutes, type Ride, type SafeRoute, type TravelMode } from '../lib/routing'
 import { sendLink, useRouteShare } from '../lib/routeShare'
 import { supabase } from '../lib/supabase'
 import { Check, Filter, Gear, Locate, Pin, Search, ShareIcon } from './Icons'
 import { FocusOn, GlowLayers, NavigationCamera, ReportPins, RouteLines, UserDot } from './MapLayers'
-import { NavigationBar, RerouteAlert, TurnBanner } from './Navigation'
+import { NavigationBar, RerouteAlert, RideRatingCard, TurnBanner } from './Navigation'
+import { useTransitInfo } from '../lib/transitInfo'
 import { RouteCard } from './RouteCard'
 import { ActionFab, ReportForm, ReportView } from './ReportCards'
 import { useCampus } from '../lib/campus'
@@ -59,6 +60,12 @@ export function MapScreen({ email }: { email?: string }) {
   const [addingStop, setAddingStop] = useState(false)
   const [mode, setMode] = useState<TravelMode>('walk')
   const share = useRouteShare()
+  const transitInfo = useTransitInfo()
+  /** The bus or train the student is riding now, with a random id for its anonymous pings. */
+  const riding = useRef<{ ride: Ride; id: string; since: number; lastPing: number } | null>(null)
+  /** Rides already asked about, so the rating card shows once per ride. */
+  const askedAboutRides = useRef(new Set<string>())
+  const [ratingRide, setRatingRide] = useState<Ride | null>(null)
   const [routes, setRoutes] = useState<SafeRoute[]>([])
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null)
   const [routing, setRouting] = useState(false)
@@ -116,6 +123,7 @@ export function MapScreen({ email }: { email?: string }) {
   useEffect(() => {
     if (!location) return
     if (share.isSharing) share.updateLocation(location)
+    trackRide(location)
     if (!nav) return
     if (navigator.update(location)) planRoute().then(() => showBanner('Off route. Found a new safer route.'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -146,6 +154,41 @@ export function MapScreen({ email }: { email?: string }) {
   }, [prefs.avoidIncidents, prefs.avoidPoorLighting, prefs.preferBusierStreets])
 
   const selectedRoute = nav?.route ?? routes.find((r) => r.id === selectedRouteId) ?? null
+
+  /**
+   * On a bus or train: sends its position anonymously every 15 seconds (when location sharing is
+   * on), and after a minute on board offers the optional rating card once.
+   */
+  function trackRide(here: LatLng) {
+    const ride = nav?.route.rides.find((r) => r.maneuverIndex === nav.currentStep)
+    if (!ride) {
+      riding.current = null
+      return
+    }
+    if (riding.current?.ride.maneuverIndex !== ride.maneuverIndex || riding.current.ride.key !== ride.key)
+      riding.current = { ride, id: crypto.randomUUID(), since: Date.now(), lastPing: 0 }
+    const current = riding.current
+    if (shareLocation[0] && Date.now() - current.lastPing >= 15000) {
+      current.lastPing = Date.now()
+      transitInfo.ping(ride, current.id, here)
+    }
+    if (Date.now() - current.since > 60000 && !askedAboutRides.current.has(current.id)) {
+      askedAboutRides.current.add(current.id)
+      setRatingRide(ride)
+    }
+  }
+
+  // Tapping a bus or train route shows riders' scores, and live positions while it's picked.
+  useEffect(() => {
+    const rides = routes.find((r) => r.id === selectedRouteId)?.rides ?? []
+    if (nav || rides.length === 0) return
+    transitInfo.loadScores(rides)
+    const refresh = () => rides.forEach((r) => transitInfo.loadLive(r))
+    refresh()
+    const timer = setInterval(refresh, 20000)
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRouteId, routes, !!nav])
 
   /** A new destination, an added or removed stop, or a new order: plan the trip again. */
   function changeStops(next: Destination[]) {
@@ -234,6 +277,17 @@ export function MapScreen({ email }: { email?: string }) {
           </div>
         )}
         {banner && <div className="banner glass">{banner}</div>}
+        {ratingRide && (
+          <RideRatingCard
+            ride={ratingRide}
+            onClose={() => setRatingRide(null)}
+            onSubmit={async (crowdedness, cleanliness) => {
+              await transitInfo.rate(ratingRide, crowdedness, cleanliness)
+              setRatingRide(null)
+              showBanner(`Thanks for rating ${ratingRide.name}.`)
+            }}
+          />
+        )}
         {rerouteReport && (
           <RerouteAlert
             report={rerouteReport}
@@ -310,6 +364,7 @@ export function MapScreen({ email }: { email?: string }) {
               routing={routing}
               selectedId={selectedRouteId}
               sharing={share.isSharing}
+              transitInfo={transitInfo}
               onSelect={setSelectedRouteId}
               onAddStop={() => setAddingStop(true)}
               onShare={shareRoute}

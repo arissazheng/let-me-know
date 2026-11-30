@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { Report } from '../lib/data'
+import type { Ride } from '../lib/routing'
 import type { NavigationState } from '../lib/navigation'
 import { turnAngle } from '../lib/routing'
 import { formatDistance } from './RouteCard'
@@ -92,6 +94,64 @@ export function RerouteAlert({ report, onViewDetails, onClose }: { report: Repor
       </div>
       <button className="circle-sm glass glass-interactive" onClick={onClose} aria-label="Close">
         <Close />
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Optional, while riding a bus or train: how crowded and how clean it is, out of 5. Others see
+ * each line's averages when choosing a route.
+ */
+export function RideRatingCard({ ride, onSubmit, onClose }: { ride: Ride; onSubmit: (crowdedness: number, cleanliness: number) => Promise<void>; onClose: () => void }) {
+  const [crowdedness, setCrowdedness] = useState(0)
+  const [cleanliness, setCleanliness] = useState(0)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const stars = (title: string, low: string, high: string, value: number, set: (n: number) => void) => (
+    <div className="rating-row">
+      <div className="rating-head">
+        <strong>{title}</strong>
+        <small>1 {low} · 5 {high}</small>
+      </div>
+      <div className="rating-stars" role="radiogroup" aria-label={title}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} role="radio" aria-checked={n === value} aria-label={`${title} ${n} of 5`} className={n <= value ? 'on' : ''} onClick={() => set(n)}>
+            ★
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+  return (
+    <div className="rating-card glass">
+      <div className="rating-top">
+        <div>
+          <div className="reroute-title">How's {ride.name}?</div>
+          <small>Optional. Others see the averages when picking a route.</small>
+        </div>
+        <button className="circle-sm glass glass-interactive" onClick={onClose} aria-label="Close">
+          <Close />
+        </button>
+      </div>
+      {stars('Crowdedness', 'Empty', 'Packed', crowdedness, setCrowdedness)}
+      {stars('Cleanliness', 'Dirty', 'Spotless', cleanliness, setCleanliness)}
+      {error && <div className="group-footer destructive">{error}</div>}
+      <button
+        className="btn-prominent"
+        disabled={!crowdedness || !cleanliness || sending}
+        onClick={async () => {
+          setSending(true)
+          try {
+            await onSubmit(crowdedness, cleanliness)
+          } catch (e) {
+            setError(`Couldn't send your rating: ${(e as Error).message}`)
+          } finally {
+            setSending(false)
+          }
+        }}
+      >
+        {sending ? 'Sending…' : 'Submit'}
       </button>
     </div>
   )

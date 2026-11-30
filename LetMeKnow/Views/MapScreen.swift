@@ -10,6 +10,12 @@ struct MapScreen: View {
     @State private var location = LocationManager()
     @State private var navigator = Navigator()
     @State private var routeShare = RouteShare()
+    @State private var transitInfo = TransitInfo()
+    /// The bus or train the student is riding now, with a random id for its anonymous pings.
+    @State private var riding: (ride: Ride, id: UUID, since: Date, lastPing: Date)?
+    /// Rides already asked about, so the rating card shows once per ride.
+    @State private var askedAboutRides: Set<UUID> = []
+    @State private var ratingRide: Ride?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     /// During navigation the camera follows the student until they move the map themselves.
@@ -111,6 +117,16 @@ struct MapScreen: View {
                         .glassEffect(.regular.tint(.orange.opacity(0.35)), in: .capsule)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
+                if let ride = ratingRide {
+                    RideRatingCard(ride: ride) { crowdedness, cleanliness in
+                        try await transitInfo.rate(ride, crowdedness: crowdedness, cleanliness: cleanliness)
+                        ratingRide = nil
+                        showBanner("Thanks for rating \(ride.name).")
+                    } onClose: {
+                        ratingRide = nil
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
                 if let report = rerouteReport {
                     RerouteAlert(report: report) {
                         selectedReports = [report]
@@ -134,6 +150,7 @@ struct MapScreen: View {
             .padding(.bottom, 8)
             .animation(.snappy, value: banner)
             .animation(.snappy, value: rerouteReport?.id)
+            .animation(.snappy, value: ratingRide?.key)
             .animation(.snappy, value: isFollowing)
 
             if let reports = selectedReports {
@@ -169,6 +186,15 @@ struct MapScreen: View {
         .onChange(of: stops.map(\.id)) {
             if !stops.isEmpty { Task { await planRoute() } }
         }
+        // Tapping a bus or train route shows riders' scores, and live positions while it's picked.
+        .task(id: selectedRouteID) {
+            guard !navigator.isActive, let rides = routes.first(where: { $0.id == selectedRouteID })?.rides, !rides.isEmpty else { return }
+            await transitInfo.loadScores(for: rides)
+            while !Task.isCancelled {
+                for ride in rides { await transitInfo.loadLive(for: ride) }
+                try? await Task.sleep(for: .seconds(20))
+            }
+        }
         .onChange(of: travelMode) {
             if !stops.isEmpty { Task { await planRoute() } }
         }
@@ -198,6 +224,7 @@ struct MapScreen: View {
         .onChange(of: location.updateCount) {
             guard let here = location.coordinate else { return }
             if routeShare.isSharing { Task { await routeShare.update(location: here) } }
+            trackRide(at: here)
             guard navigator.isActive else { return }
             if navigator.update(location: here) {
                 Task {
@@ -358,6 +385,7 @@ struct MapScreen: View {
                     isRouting: isRouting,
                     selectedID: $selectedRouteID,
                     isSharing: routeShare.isSharing,
+                    transitInfo: transitInfo,
                     onAddStop: { isAddingStop = true },
                     onShare: shareRoute,
                     onStart: startNavigation,
@@ -470,6 +498,26 @@ struct MapScreen: View {
         Task {
             await planRoute()
             if destination != nil { rerouteReport = report }
+        }
+    }
+
+    /// On a bus or train: sends its position anonymously every 15 seconds (when location sharing
+    /// is on), and after a minute on board offers the optional rating card once.
+    private func trackRide(at here: CLLocationCoordinate2D) {
+        let ride = navigator.route?.rides.first { $0.maneuverIndex == navigator.currentStep }
+        guard let ride else {
+            riding = nil
+            return
+        }
+        if riding?.ride != ride { riding = (ride, UUID(), Date(), .distantPast) }
+        guard let current = riding else { return }
+        if shareLocation, Date().timeIntervalSince(current.lastPing) >= 15 {
+            riding?.lastPing = Date()
+            Task { await transitInfo.ping(ride, rideID: current.id, at: here) }
+        }
+        if Date().timeIntervalSince(current.since) > 60, !askedAboutRides.contains(current.id) {
+            askedAboutRides.insert(current.id)
+            ratingRide = ride
         }
     }
 

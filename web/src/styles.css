@@ -374,3 +374,14 @@ input, textarea { font: inherit; color: inherit; }
 .report-pager small { color: var(--secondary-label); font-size: 12px; font-weight: 600; }
 .report-pager button { font-size: 22px; line-height: 1; }
 .report-pager button:disabled { opacity: 0.35; }
+/* What riders say about a bus or train line, on the route card. */
+.ride-info { font-size: 12px; color: var(--secondary-label); margin: 2px 0 6px; }
+.ride-live { color: var(--green); font-weight: 600; }
+/* Optional rating while riding. */
+.rating-card { border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.rating-top { display: flex; justify-content: space-between; gap: 10px; }
+.rating-top small, .rating-head small { color: var(--secondary-label); font-size: 12px; }
+.rating-head { display: flex; justify-content: space-between; align-items: baseline; }
+.rating-stars { display: flex; gap: 4px; }
+.rating-stars button { flex: 1; height: 36px; font-size: 24px; color: var(--secondary-label); }
+.rating-stars button.on { color: #ffcc00; }

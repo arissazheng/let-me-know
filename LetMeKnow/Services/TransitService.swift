@@ -30,7 +30,11 @@ enum TransitService {
             seconds: a.seconds + b.seconds,
             maneuvers: a.maneuvers + b.maneuvers.map { Maneuver(type: $0.type, instruction: $0.instruction, beginIndex: $0.beginIndex + offset) },
             legs: a.legs + b.legs.map { RouteLeg(endIndex: $0.endIndex + offset, seconds: $0.seconds) },
-            summary: a.summary ?? b.summary
+            summary: a.summary ?? b.summary,
+            rides: a.rides + b.rides.map {
+                Ride(key: $0.key, name: $0.name, headsign: $0.headsign, stopName: $0.stopName, stop: $0.stop,
+                     departure: $0.departure, maneuverIndex: $0.maneuverIndex + a.maneuvers.count)
+            }
         )
     }
 
@@ -68,7 +72,12 @@ enum TransitService {
             var arrivalStop: Stop?
             var departureTime: String?
         }
-        struct Stop: Decodable { var name: String? }
+        struct Stop: Decodable {
+            var name: String?
+            var location: Location?
+        }
+        struct Location: Decodable { var latLng: LatLng? }
+        struct LatLng: Decodable { var latitude: Double?; var longitude: Double? }
         struct Line: Decodable {
             var name: String?
             var nameShort: String?
@@ -117,6 +126,7 @@ enum TransitService {
         var path: [CLLocationCoordinate2D] = []
         var maneuvers: [Maneuver] = []
         var legs: [RouteLeg] = []
+        var rides: [Ride] = []
         var summary: String?
         for leg in route.legs ?? [] {
             for step in leg.steps ?? [] {
@@ -125,6 +135,18 @@ enum TransitService {
                 if let transit = step.transitDetails {
                     let ride = ride(transit)
                     summary = summary ?? ride.summary
+                    let stop = transit.stopDetails?.departureStop
+                    rides.append(Ride(
+                        key: "\(transit.transitLine?.vehicle?.type ?? "TRANSIT"):\(transit.transitLine?.nameShort ?? transit.transitLine?.name ?? "")",
+                        name: ride.line,
+                        headsign: transit.headsign,
+                        stopName: stop?.name ?? "the stop",
+                        stop: stop?.location?.latLng.flatMap { ll in
+                            ll.latitude.flatMap { lat in ll.longitude.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } }
+                        },
+                        departure: transit.stopDetails?.departureTime.flatMap(date),
+                        maneuverIndex: maneuvers.count
+                    ))
                     maneuvers.append(Maneuver(type: ride.isBus ? 100 : 101, instruction: ride.instruction, beginIndex: begin))
                 } else if let text = step.navigationInstruction?.instructions {
                     maneuvers.append(Maneuver(type: type(of: step.navigationInstruction?.maneuver), instruction: text, beginIndex: begin))
@@ -136,11 +158,11 @@ enum TransitService {
         maneuvers.append(Maneuver(type: 4, instruction: "You have arrived.", beginIndex: path.count - 1))
         // Google answers with a walk when that beats waiting for a ride.
         if summary == nil { summary = "Walking is quicker than \(mode == .bus ? "the bus" : "the train") here" }
-        return Trip(path: path, meters: route.distanceMeters ?? 0, seconds: seconds(route.duration), maneuvers: maneuvers, legs: legs, summary: summary)
+        return Trip(path: path, meters: route.distanceMeters ?? 0, seconds: seconds(route.duration), maneuvers: maneuvers, legs: legs, summary: summary, rides: rides)
     }
 
     /// "Take Bus 51B toward Rockridge BART at Telegraph & Durant (6:45 PM). Get off at College & Ashby, 6 stops."
-    private static func ride(_ t: Response.TransitDetails) -> (instruction: String, summary: String, isBus: Bool) {
+    private static func ride(_ t: Response.TransitDetails) -> (instruction: String, summary: String, line: String, isBus: Bool) {
         let vehicle = t.transitLine?.vehicle?.name?.text ?? "Transit"
         let line = [vehicle, t.transitLine?.nameShort ?? t.transitLine?.name].compactMap { $0 }.joined(separator: " ")
         let from = t.stopDetails?.departureStop?.name ?? "the stop"
@@ -154,7 +176,7 @@ enum TransitService {
             if let count = t.stopCount { instruction += ", \(count) stop\(count == 1 ? "" : "s")" }
         }
         let summary = [line, time.map { "leaves \($0) from \(from)" }].compactMap { $0 }.joined(separator: " · ")
-        return (instruction + ".", summary, t.transitLine?.vehicle?.type == "BUS")
+        return (instruction + ".", summary, line, t.transitLine?.vehicle?.type == "BUS")
     }
 
     /// Google's maneuver names as the Valhalla types the turn arrows use.

@@ -26,6 +26,20 @@ const COSTING: Partial<Record<TravelMode, string>> = { walk: 'pedestrian', bike:
 /** Streetlights and crowds only matter for routes the student is out on the street for. */
 export const scoresStreets = (mode: TravelMode) => mode === 'walk' || mode === 'bike'
 
+/** One bus or train taken on a route. */
+export type Ride = {
+  /** Vehicle type and line, e.g. "BUS:51B": what ratings and live positions are grouped by. */
+  key: string
+  /** "Bus 51B" */
+  name: string
+  headsign: string | null
+  /** Where the student gets on. */
+  stopName: string
+  stop: LatLng | null
+  /** Index of this ride's step in the route's maneuvers. */
+  maneuverIndex: number
+}
+
 /** The part of a route that ends at one stop. */
 export type RouteLeg = { endIndex: number; seconds: number }
 
@@ -49,6 +63,8 @@ export type SafeRoute = {
   legs: RouteLeg[]
   /** For bus and train: the first ride, e.g. "Bus 51B · leaves 6:45 PM from Telegraph & Durant". */
   summary: string | null
+  /** For bus and train: each bus or train taken, in order. */
+  rides: Ride[]
 }
 
 /** One turn-by-turn step from Valhalla. */
@@ -127,6 +143,7 @@ export async function safeRoutes(
         mode,
         legs: trip.legs,
         summary: trip.summary ?? null,
+        rides: trip.rides ?? [],
         path: trip.path,
         meters: trip.meters,
         seconds: trip.seconds,
@@ -187,7 +204,7 @@ function distanceAlong(path: LatLng[], cumulative: number[], point: LatLng) {
 }
 
 /** A route before it is scored: where it goes, how long it takes, and its steps. */
-type Trip = { path: LatLng[]; meters: number; seconds: number; maneuvers: Maneuver[]; legs: RouteLeg[]; summary?: string | null }
+type Trip = { path: LatLng[]; meters: number; seconds: number; maneuvers: Maneuver[]; legs: RouteLeg[]; summary?: string | null; rides?: Ride[] }
 
 function noRoute(mode: TravelMode, message = '') {
   const kind = { walk: 'walking', bike: 'biking', car: 'driving', bus: 'bus', train: 'train' }[mode]
@@ -252,7 +269,11 @@ type GoogleStep = {
   polyline?: { encodedPolyline?: string }
   navigationInstruction?: { maneuver?: string; instructions?: string }
   transitDetails?: {
-    stopDetails?: { departureStop?: { name?: string }; arrivalStop?: { name?: string }; departureTime?: string }
+    stopDetails?: {
+      departureStop?: { name?: string; location?: { latLng?: { latitude?: number; longitude?: number } } }
+      arrivalStop?: { name?: string }
+      departureTime?: string
+    }
     transitLine?: { name?: string; nameShort?: string; vehicle?: { type?: string; name?: { text?: string } } }
     headsign?: string
     stopCount?: number
@@ -283,6 +304,7 @@ async function transitRoutes(points: LatLng[], mode: TravelMode): Promise<Trip[]
         maneuvers: [...joined.maneuvers, ...piece.maneuvers.map((m) => ({ ...m, beginIndex: m.beginIndex + offset }))],
         legs: [...joined.legs, ...piece.legs.map((l) => ({ ...l, endIndex: l.endIndex + offset }))],
         summary: joined.summary ?? piece.summary,
+        rides: [...(joined.rides ?? []), ...(piece.rides ?? []).map((r) => ({ ...r, maneuverIndex: r.maneuverIndex + joined!.maneuvers.length }))],
       }
     }
   }
@@ -319,6 +341,7 @@ function parseTransit(route: GoogleRoute, mode: TravelMode): Trip | null {
   const path: LatLng[] = []
   const maneuvers: Maneuver[] = []
   const legs: RouteLeg[] = []
+  const rides: Ride[] = []
   let summary: string | null = null
   for (const leg of route.legs ?? []) {
     for (const step of leg.steps ?? []) {
@@ -336,6 +359,15 @@ function parseTransit(route: GoogleRoute, mode: TravelMode): Trip | null {
         if (t.stopDetails?.arrivalStop?.name)
           instruction += `. Get off at ${t.stopDetails.arrivalStop.name}${t.stopCount ? `, ${t.stopCount} stop${t.stopCount === 1 ? '' : 's'}` : ''}`
         summary ??= [line, time ? `leaves ${time} from ${from}` : null].filter(Boolean).join(' · ')
+        const ll = t.stopDetails?.departureStop?.location?.latLng
+        rides.push({
+          key: `${t.transitLine?.vehicle?.type ?? 'TRANSIT'}:${t.transitLine?.nameShort ?? t.transitLine?.name ?? ''}`,
+          name: line,
+          headsign: t.headsign ?? null,
+          stopName: from,
+          stop: ll?.latitude != null && ll.longitude != null ? { lat: ll.latitude, lng: ll.longitude } : null,
+          maneuverIndex: maneuvers.length,
+        })
         maneuvers.push({ type: t.transitLine?.vehicle?.type === 'BUS' ? 100 : 101, instruction: `${instruction}.`, beginIndex: begin })
       } else if (step.navigationInstruction?.instructions) {
         maneuvers.push({ type: googleTurn(step.navigationInstruction.maneuver), instruction: step.navigationInstruction.instructions, beginIndex: begin })
@@ -347,7 +379,7 @@ function parseTransit(route: GoogleRoute, mode: TravelMode): Trip | null {
   maneuvers.push({ type: 4, instruction: 'You have arrived.', beginIndex: path.length - 1 })
   // Google answers with a walk when that beats waiting for a ride.
   summary ??= `Walking is quicker than ${mode === 'bus' ? 'the bus' : 'the train'} here`
-  return { path, meters: route.distanceMeters ?? 0, seconds: seconds(route.duration), maneuvers, legs, summary }
+  return { path, meters: route.distanceMeters ?? 0, seconds: seconds(route.duration), maneuvers, legs, summary, rides }
 }
 
 /** Google's maneuver names as the Valhalla types the turn arrows use. */

@@ -10,6 +10,8 @@ export type NavigationState = {
   remainingMeters: number
   remainingSeconds: number
   hasArrived: boolean
+  /** Index of the step the student is on now (the last one that began behind them). */
+  currentStep: number | null
 }
 
 /**
@@ -39,6 +41,7 @@ export function useNavigator() {
       remainingMeters: cumulative[cumulative.length - 1] ?? route.meters,
       remainingSeconds: route.seconds,
       hasArrived: keepArrival ? (current?.hasArrived ?? false) : false,
+      currentStep: null,
     }))
   }, [])
 
@@ -80,6 +83,10 @@ export function useNavigator() {
         return false
       }
 
+      let currentStep = -1
+      route.maneuvers.forEach((m, k) => {
+        if (nav.cumulative[m.beginIndex] <= along + 5) currentStep = k
+      })
       // The next step is the first one that begins ahead of the student.
       const i = route.maneuvers.findIndex((m) => nav.cumulative[m.beginIndex] > along + 5)
       const next = i >= 0 ? route.maneuvers[i] : state.nextManeuver
@@ -88,7 +95,7 @@ export function useNavigator() {
         nav.spoken = i
         speak(route.maneuvers[i].instruction)
       }
-      setState({ ...state, nextManeuver: next, metersToManeuver, remainingMeters, remainingSeconds })
+      setState({ ...state, nextManeuver: next, metersToManeuver, remainingMeters, remainingSeconds, currentStep: currentStep >= 0 ? currentStep : null })
 
       nav.offRouteFixes = offBy > 40 ? nav.offRouteFixes + 1 : 0
       if (nav.offRouteFixes >= 2) {

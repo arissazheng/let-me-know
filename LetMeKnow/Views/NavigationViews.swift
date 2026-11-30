@@ -113,3 +113,87 @@ struct RerouteAlert: View {
         .glassEffect(.regular.tint(.orange.opacity(0.2)), in: .rect(cornerRadius: 24))
     }
 }
+
+/// Optional, while riding a bus or train: how crowded and how clean it is, out of 5. Others see
+/// each line's averages when choosing a route.
+struct RideRatingCard: View {
+    var ride: Ride
+    var onSubmit: (_ crowdedness: Int, _ cleanliness: Int) async throws -> Void
+    var onClose: () -> Void
+
+    @State private var crowdedness = 0
+    @State private var cleanliness = 0
+    @State private var isSending = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("How's \(ride.name)?").font(.headline)
+                    Text("Optional. Others see the averages when picking a route.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Close", systemImage: "xmark", action: onClose)
+                    .labelStyle(.iconOnly)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 30, height: 30)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .buttonStyle(.plain)
+            }
+            stars("Crowdedness", low: "Empty", high: "Packed", value: $crowdedness)
+            stars("Cleanliness", low: "Dirty", high: "Spotless", value: $cleanliness)
+            if let errorMessage {
+                Text(errorMessage).font(.footnote).foregroundStyle(.red)
+            }
+            Button {
+                Task {
+                    isSending = true
+                    defer { isSending = false }
+                    do {
+                        try await onSubmit(crowdedness, cleanliness)
+                    } catch {
+                        errorMessage = "Couldn't send your rating: \(error.localizedDescription)"
+                    }
+                }
+            } label: {
+                Text(isSending ? "Sending…" : "Submit")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(crowdedness == 0 || cleanliness == 0 || isSending)
+        }
+        .padding(16)
+        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+    }
+
+    private func stars(_ title: String, low: String, high: String, value: Binding<Int>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).font(.subheadline.weight(.semibold))
+                Spacer()
+                Text("1 \(low) · 5 \(high)").font(.caption).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 6) {
+                ForEach(1...5, id: \.self) { n in
+                    Button {
+                        value.wrappedValue = n
+                    } label: {
+                        Image(systemName: n <= value.wrappedValue ? "star.fill" : "star")
+                            .font(.title2)
+                            .foregroundStyle(n <= value.wrappedValue ? .yellow : .secondary)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(title) \(n) of 5")
+                    .accessibilityAddTraits(n == value.wrappedValue ? .isSelected : [])
+                }
+            }
+        }
+    }
+}

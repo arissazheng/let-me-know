@@ -8,6 +8,8 @@ struct RouteCard: View {
     var isRouting: Bool
     @Binding var selectedID: SafeRoute.ID?
     var isSharing: Bool
+    /// Riders' scores and live positions for the bus and train lines shown.
+    var transitInfo: TransitInfo
     var onAddStop: () -> Void
     var onShare: () -> Void
     var onStart: () -> Void
@@ -218,6 +220,10 @@ struct RouteCard: View {
                     .font(.subheadline)
                     .lineLimit(2)
             }
+            // Tapping a bus or train route shows what riders say about its lines.
+            if isSelected {
+                ForEach(route.rides, id: \.self) { ride in rideInfo(ride) }
+            }
             HStack(spacing: 6) {
                 chip(
                     route.nearbyReports == 0 ? "No reports nearby" : "\(route.nearbyReports) report\(route.nearbyReports == 1 ? "" : "s") nearby",
@@ -237,6 +243,26 @@ struct RouteCard: View {
         .background(isSelected ? Color.green.opacity(0.15) : .clear, in: .rect(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(isSelected ? Color.green : .clear, lineWidth: 1.5))
         .contentShape(.rect)
+    }
+
+    /// "Bus 51B · Crowded 3.2/5 · Clean 4.1/5 (12 ratings)" and, when a rider's bus is near, when it will reach the stop.
+    private func rideInfo(_ ride: Ride) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if let scores = transitInfo.scores[ride.key] {
+                Text("\(ride.name): crowdedness \(scores.crowdedness, specifier: "%.1f")/5 · cleanliness \(scores.cleanliness, specifier: "%.1f")/5 · \(scores.ratings) rating\(scores.ratings == 1 ? "" : "s")")
+            } else {
+                Text("\(ride.name): no rider ratings yet")
+            }
+            if let seconds = transitInfo.liveSeconds[ride] {
+                Label(
+                    seconds < 60 ? "Live: a rider's bus is at \(ride.stopName) now" : "Live: a rider's bus is about \(Int((seconds / 60).rounded())) min from \(ride.stopName)",
+                    systemImage: "dot.radiowaves.left.and.right"
+                )
+                .foregroundStyle(.green)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 
     private func chip(_ text: String, systemImage: String, tint: Color) -> some View {

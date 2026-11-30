@@ -14,6 +14,8 @@ final class Navigator {
     private(set) var remainingMeters: Double = 0
     private(set) var remainingSeconds: Double = 0
     private(set) var hasArrived = false
+    /// Index of the step the student is on now (the last one that began behind them).
+    private(set) var currentStep: Int?
     var isMuted = false
 
     var isActive: Bool { route != nil }
@@ -39,6 +41,7 @@ final class Navigator {
 
     func stop() {
         route = nil
+        currentStep = nil
         nextManeuver = nil
         hasArrived = false
         speech.stopSpeaking(at: .immediate)
@@ -62,6 +65,8 @@ final class Navigator {
             speak("You have arrived.")
             return false
         }
+
+        currentStep = route.maneuvers.lastIndex { cumulative[$0.beginIndex] <= along + 5 }
 
         // The next step is the first one that begins ahead of the student.
         if let match = route.maneuvers.enumerated().first(where: { cumulative[$0.element.beginIndex] > along + 5 }) {

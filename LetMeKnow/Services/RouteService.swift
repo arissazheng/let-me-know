@@ -21,6 +21,8 @@ struct SafeRoute: Identifiable, Equatable {
     let legs: [RouteLeg]
     /// For bus and train: the first ride, e.g. "Bus 51B · leaves 6:45 PM from Telegraph & Durant".
     let summary: String?
+    /// For bus and train: each bus or train taken, in order.
+    let rides: [Ride]
 
     static func == (lhs: SafeRoute, rhs: SafeRoute) -> Bool { lhs.id == rhs.id }
 
@@ -62,6 +64,24 @@ struct SafeRoute: Identifiable, Equatable {
             return along >= end - 20 ? nil : max(elapsed - now, 0)
         }
     }
+}
+
+/// One bus or train taken on a route.
+struct Ride: Hashable {
+    /// Vehicle type and line, e.g. "BUS:51B": what ratings and live positions are grouped by.
+    let key: String
+    /// "Bus 51B"
+    let name: String
+    let headsign: String?
+    /// Where the student gets on.
+    let stopName: String
+    let stop: CLLocationCoordinate2D?
+    let departure: Date?
+    /// Index of this ride's step in the route's maneuvers.
+    let maneuverIndex: Int
+
+    static func == (a: Ride, b: Ride) -> Bool { a.key == b.key && a.maneuverIndex == b.maneuverIndex && a.headsign == b.headsign }
+    func hash(into hasher: inout Hasher) { hasher.combine(key); hasher.combine(maneuverIndex) }
 }
 
 /// The part of a route that ends at one stop.
@@ -124,6 +144,7 @@ struct Trip {
     let maneuvers: [Maneuver]
     let legs: [RouteLeg]
     var summary: String? = nil
+    var rides: [Ride] = []
 }
 
 /// Routing that avoids live incidents and, on foot or by bike, prefers lit streets, then ranks
@@ -178,7 +199,7 @@ enum RouteService {
             return SafeRoute(
                 mode: mode, path: trip.path, meters: trip.meters, seconds: trip.seconds,
                 litFraction: lit, crowdLevel: crowd, nearbyReports: nearby, score: score,
-                maneuvers: trip.maneuvers, legs: trip.legs, summary: trip.summary
+                maneuvers: trip.maneuvers, legs: trip.legs, summary: trip.summary, rides: trip.rides
             )
         }
         .sorted { $0.score < $1.score }

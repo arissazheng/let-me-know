@@ -10,6 +10,7 @@
 		09F6DE881A4CF1E10A37540A /* ReportSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7122CA63D7EC1DA7CC48DB21 /* ReportSheets.swift */; };
 		0C2D5BF0D7C40E20C84F6A58 /* SettingsPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3728470D766AA8EB88975BEA /* SettingsPages.swift */; };
 		146C08524054FB2CE4A59C27 /* AuthModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F14438C4C21F718C9DF0E4C /* AuthModel.swift */; };
+		15EF1CA994AD8C64C331E4CD /* TransitInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A9327091FC4A0DCB990B363 /* TransitInfo.swift */; };
 		1B2F5FB9F44E8BFC85F9E728 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = C37FE07A0121274C0B84F56F /* Supabase */; };
 		261BA2C74DDA13C5431CFC35 /* RouteCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96ED4E03D89E398415A05B99 /* RouteCard.swift */; };
 		2F64609EE0EA1B61947EB975 /* RouteShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D22BE5E6F884CC69BA76CAB /* RouteShare.swift */; };
@@ -60,6 +61,7 @@
 		52826B52C39480F269003D52 /* TravelMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelMode.swift; sourceTree = "<group>"; };
 		589742D3F4561A48C66FE383 /* LetMeKnow.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LetMeKnow.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5F14438C4C21F718C9DF0E4C /* AuthModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthModel.swift; sourceTree = "<group>"; };
+		6A9327091FC4A0DCB990B363 /* TransitInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitInfo.swift; sourceTree = "<group>"; };
 		7122CA63D7EC1DA7CC48DB21 /* ReportSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportSheets.swift; sourceTree = "<group>"; };
 		7A803806738796B8DEEA94F4 /* Streetlights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Streetlights.swift; sourceTree = "<group>"; };
 		85B63426FE1DE2F8BB565874 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
@@ -107,6 +109,7 @@
 				9630D420F46EFC6D56E57BE5 /* RouteService.swift */,
 				3D22BE5E6F884CC69BA76CAB /* RouteShare.swift */,
 				110EB36142DD41223219CBB7 /* SavedPlaces.swift */,
+				6A9327091FC4A0DCB990B363 /* TransitInfo.swift */,
 				04165EA4AE4EDBEBDC62FC26 /* TransitService.swift */,
 			);
 			path = Services;
@@ -298,6 +301,7 @@
 				6C2DE6BC042D557E5094562E /* SettingsView.swift in Sources */,
 				8E97A3E5DBC5142E0472013C /* SignInView.swift in Sources */,
 				4463E1E607829FF8C8BD719D /* Streetlights.swift in Sources */,
+				15EF1CA994AD8C64C331E4CD /* TransitInfo.swift in Sources */,
 				68C722DFD3EF1A7E94FBA007 /* TransitService.swift in Sources */,
 				386BF98DF4DCAA55F6ECDD59 /* TravelMode.swift in Sources */,
 			);

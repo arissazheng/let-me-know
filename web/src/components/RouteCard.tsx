@@ -3,6 +3,7 @@ import { hasStreetlights } from '../lib/streetlights'
 import { scoresStreets, TRAVEL_MODES, type SafeRoute, type TravelMode } from '../lib/routing'
 import { Bulb, Close, Locate, People, ShareIcon, Warning } from './Icons'
 import type { Destination } from './Sheets'
+import type { TransitInfo } from '../lib/transitInfo'
 
 function crowdLabel(level: number) {
   if (level < 0.15) return 'Quiet'
@@ -25,6 +26,7 @@ export function RouteCard({
   routing,
   selectedId,
   sharing,
+  transitInfo,
   onSelect,
   onAddStop,
   onShare,
@@ -39,6 +41,8 @@ export function RouteCard({
   routing: boolean
   selectedId: string | null
   sharing: boolean
+  /** Riders' scores and live positions for the bus and train lines shown. */
+  transitInfo: TransitInfo
   onSelect: (id: string) => void
   onAddStop: () => void
   onShare: () => void
@@ -72,6 +76,26 @@ export function RouteCard({
             {i === 0 && <span className="best">Safest</span>}
           </div>
           {route.summary && <div className="transit-summary">{route.summary}</div>}
+          {/* Tapping a bus or train route shows what riders say about its lines. */}
+          {route.id === selectedId &&
+            route.rides.map((ride) => {
+              const s = transitInfo.scores[ride.key]
+              const live = transitInfo.liveSeconds(ride)
+              return (
+                <div key={ride.maneuverIndex} className="ride-info">
+                  <div>
+                    {s
+                      ? `${ride.name}: crowdedness ${s.crowdedness.toFixed(1)}/5 · cleanliness ${s.cleanliness.toFixed(1)}/5 · ${s.ratings} rating${s.ratings === 1 ? '' : 's'}`
+                      : `${ride.name}: no rider ratings yet`}
+                  </div>
+                  {live !== null && (
+                    <div className="ride-live">
+                      {live < 60 ? `Live: a rider's bus is at ${ride.stopName} now` : `Live: a rider's bus is about ${Math.round(live / 60)} min from ${ride.stopName}`}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           <div className="chips">
             <span className="chip" style={{ background: route.nearbyReports ? 'rgba(255,59,48,0.2)' : 'rgba(52,199,89,0.2)' }}>
               <Warning />
